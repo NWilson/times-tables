@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dayKey, isJournal, madeGoal, makePicker, newJournal, record, validOptions } from "../dist/core.js";
+import { dayKey, isJournal, madeGoal, makePicker, newJournal, parseJournal, record, validOptions } from "../dist/core.js";
 
 function seeded() {
   let state = 34981;
@@ -72,4 +72,20 @@ test("unusable settings and malformed scores are not treated as a saved journal"
   }
   assert.equal(isJournal({ ...journal, version: 2 }), false);
   assert.equal(isJournal({ ...journal, cards: { "2x2": { tried: 2, successes: 3 } } }), false);
+});
+
+test("backup restores settings and ordered card history across local dates, including leap day", () => {
+  const journal = newJournal();
+  journal.options = { count: 5, seconds: 12, mode: "uniform", tables: [7] };
+  record(journal, { table: 7, factor: 8 }, false, new Date(2024, 1, 29));
+  record(journal, { table: 7, factor: 8 }, true, new Date(2024, 2, 1));
+  assert.deepEqual(parseJournal(JSON.stringify(journal, null, 2)), journal);
+});
+
+test("restore rejects broken JSON, unsupported versions and impossible calendar dates", () => {
+  const journal = newJournal();
+  const days = { "2025-02-29": { tried: 1, successes: 0 } };
+  for (const text of ["{", "null", JSON.stringify({ ...journal, version: 2 }), JSON.stringify({ ...journal, days })]) {
+    assert.throws(() => parseJournal(text), SyntaxError);
+  }
 });

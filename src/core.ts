@@ -37,18 +37,30 @@ export function validOptions(value: unknown): value is Options {
     new Set(value.tables).size === value.tables.length;
 }
 
-function validTallies(value: unknown, keyPattern: RegExp): boolean {
+function validTallies(value: unknown, validKey: (key: string) => boolean): boolean {
   return isObject(value) && Object.entries(value).every(([key, t]) =>
-    keyPattern.test(key) && isObject(t) &&
+    validKey(key) && isObject(t) &&
     typeof t.tried === "number" && Number.isSafeInteger(t.tried) && t.tried > 0 &&
     typeof t.successes === "number" && Number.isSafeInteger(t.successes) &&
     t.successes >= 0 && t.successes <= t.tried);
 }
 
+function validDayKey(key: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+  const date = new Date(`${key}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === key;
+}
+
 export function isJournal(value: unknown): value is Journal {
   return isObject(value) && value.version === 1 && validOptions(value.options) &&
-    validTallies(value.cards, /^(?:[2-9]|1[0-2])x(?:[1-9]|1[0-2])$/) &&
-    validTallies(value.days, /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/);
+    validTallies(value.cards, key => /^(?:[2-9]|1[0-2])x(?:[1-9]|1[0-2])$/.test(key)) &&
+    validTallies(value.days, validDayKey);
+}
+
+export function parseJournal(json: string): Journal {
+  const data: unknown = JSON.parse(json);
+  if (!isJournal(data)) throw new SyntaxError("Not a supported Table Club journal.");
+  return data;
 }
 
 export function dayKey(date: Date): string {

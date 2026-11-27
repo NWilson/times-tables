@@ -98,6 +98,15 @@ main { padding-top: clamp(25px, 4vw, 48px); }
 .t5 { --tile-bg: #f8eab9; --tile-border: #c4b585; }
 footer { color: var(--muted); padding-block: 20px 24px; font-size: .78rem; }
 footer span { gap: 7px; }
+.journal-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.journal-tools .text-button { font-size: inherit; }
+.backup-dialog { width: min(440px, calc(100% - 30px)); padding: 22px; color: var(--ink); }
+.backup-dialog::backdrop { background: #322e3d66; }
+.backup-dialog p { margin: 10px 0 14px; color: var(--muted); font-size: .9rem; }
+.backup-dialog a { text-decoration: none; }
+.backup-dialog hr { border: 0; border-top: 1px solid var(--line); margin-block: 22px; }
+.backup-dialog input { display: block; width: 100%; }
+.backup-dialog input::file-selector-button { min-height: 44px; }
 .footer-mark { color: #706976; letter-spacing: .12em; }
 .notice { margin-bottom: 16px; padding: 10px 15px; border-radius: 10px; border: 1px solid #b99b62; background: #fff1d2; }
 .inner-view { max-width: 740px; margin-inline: auto; }

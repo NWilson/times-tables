@@ -2,6 +2,10 @@
 
 A single-page times tables practice desk. The child can practise without an account, a network connection to a service, or a time limit. There are no ads, analytics, external fonts or runtime dependencies.
 
+## Language and dates
+
+Use British English (`en-GB`) for the page language, interface and documentation: for example, *practice* is the noun and *practise* the verb. Display dates in UK order, such as **27 November 2026**, using the device's local calendar day. Weeks begin on Monday. JSON keys and backup filenames use sortable ISO dates (`YYYY-MM-DD`), independent of the display locale.
+
 ## The desk
 
 - Start a session to choose how to practise. The table shelf is a shortcut to the same setup screen with just one table selected.
@@ -28,6 +32,7 @@ A single-page times tables practice desk. The child can practise without an acco
 ## Journal and selection
 
 - The journal uses browser `localStorage` on this device and origin. It stores settings and aggregate tried/successful counts per ordered multiplication and per local calendar date, not names or individual keystrokes. Clearing site data clears progress. If storage is unavailable or unreadable, explain the issue and allow practice in memory without overwriting an unreadable journal.
+- **Backups** is tucked beside the lock in the desk footer. Export downloads the current versioned journal as JSON, including settings, per-card scores and daily totals. Restore reads the file locally, validates it and previews its practice count. Only **Replace progress** overwrites the journal; cancelling, choosing an invalid file or failing to save leaves current progress intact.
 - **Uniform:** draw without replacement until the selected deck is exhausted, then reshuffle.
 - **Spaced repetition:** draw with a higher weight for cards with a higher historical miss rate. One imagined success and miss smooth small samples; a positive base weight keeps mastered cards in rotation. Skips and late answers count as misses. Neither practice style repeats the immediately preceding card.
 
@@ -35,4 +40,4 @@ A single-page times tables practice desk. The child can practise without an acco
 
 - On a fresh checkout, use Node 24 or later, run `npm ci` and then `npm test` to compile the browser modules into `dist` and run the tests. On a managed machine, configure npm to use the approved Microsoft proxy before installing; the local `.npmrc` is deliberately not committed.
 - Run `npm start` and open <http://127.0.0.1:4173> to practise locally. After editing TypeScript, run `npm run build` or `npm test` to refresh the compiled site.
-- On GitHub, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** before the first push. The [Pages workflow](.github/workflows/pages.yml) runs only on pushes to `main`. It installs locked dependencies from public npm on the hosted runner, builds and tests, then deploys only the HTML, CSS, assets and compiled browser modules. No publishing branch, release or tag is needed. Relative URLs support repository subpaths.
+- On GitHub, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** before the first push. The [Pages workflow](.github/workflows/pages.yml) runs only on pushes to `main`. It installs locked dependencies from public npm on the hosted runner, builds and tests, then deploys the HTML, CSS, assets, compiled browser modules and BSD licence notice. No publishing branch, release or tag is needed. Relative URLs support repository subpaths.

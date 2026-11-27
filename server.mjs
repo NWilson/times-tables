@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const files = new Map([
   ["/index.html", "text/html; charset=utf-8"],
+  ["/LICENSE.md", "text/plain; charset=utf-8"],
   ["/styles.css", "text/css; charset=utf-8"],
   ["/dist/app.js", "text/javascript; charset=utf-8"],
   ["/dist/core.js", "text/javascript; charset=utf-8"],

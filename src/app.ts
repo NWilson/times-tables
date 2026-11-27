@@ -1,5 +1,5 @@
-import { dayKey, isJournal, madeGoal, makePicker, newJournal, record, tables, validOptions } from "./core.js";
-import type { Card, Options } from "./core.js";
+import { dayKey, madeGoal, makePicker, newJournal, parseJournal, record, tables, validOptions } from "./core.js";
+import type { Card, Journal, Options } from "./core.js";
 
 function one<E extends Element = HTMLElement>(selector: string, root: ParentNode = document): E {
   const element = root.querySelector<E>(selector);
@@ -30,9 +30,7 @@ function load() {
   try {
     const raw = localStorage.getItem(storageKey);
     if (raw === null) return;
-    const value: unknown = JSON.parse(raw);
-    if (isJournal(value)) journal = value;
-    else storageWarning("Your saved journal could not be read. You can practise without overwriting it.");
+    journal = parseJournal(raw);
   } catch (error) {
     if (error instanceof SyntaxError) {
       storageWarning("Your saved journal could not be read. You can practise without overwriting it.");
@@ -42,10 +40,14 @@ function load() {
   }
 }
 
+function persist(value: Journal) {
+  localStorage.setItem(storageKey, JSON.stringify(value));
+}
+
 function save() {
   if (!canSave) return;
   try {
-    localStorage.setItem(storageKey, JSON.stringify(journal));
+    persist(journal);
   } catch (error) {
     if (!(error instanceof DOMException)) throw error;
     storageWarning("The browser could not save your practice. New progress will only last on this page.");
@@ -57,7 +59,8 @@ let view: View = "menu";
 const dateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const fullDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "full" });
 const shortMonth = new Intl.DateTimeFormat("en-GB", { month: "short" });
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const numberFormat = new Intl.NumberFormat("en-GB");
+const plural = (n: number, word: string) => `${numberFormat.format(n)} ${word}${n === 1 ? "" : "s"}`;
 
 function setupFullscreen() {
   const desk = one('[data-view="menu"]');
@@ -121,8 +124,8 @@ function dateHeader(now: Date) {
 function renderDesk(now = new Date()) {
   dateHeader(now);
   const today = dayKey(now);
-  one("#today-tried").textContent = String(journal.days[today]?.tried ?? 0);
-  one("#today-success").textContent = String(journal.days[today]?.successes ?? 0);
+  one("#today-tried").textContent = numberFormat.format(journal.days[today]?.tried ?? 0);
+  one("#today-success").textContent = numberFormat.format(journal.days[today]?.successes ?? 0);
   const week = one("#week");
   week.replaceChildren();
   const date = new Date(now);
@@ -153,9 +156,9 @@ function renderAgenda() {
     const date = new Date(`${key}T12:00:00`);
     const count = journal.days[key];
     const row = node("li", undefined, "panel agenda-row");
-    const stamp = node("div", shortMonth.format(date), "day-stamp");
+    const stamp = node("div", undefined, "day-stamp");
     stamp.setAttribute("aria-hidden", "true");
-    stamp.append(node("strong", String(date.getDate())));
+    stamp.append(node("strong", String(date.getDate())), shortMonth.format(date));
     const body = node("div");
     body.append(node("b", `${key === today ? "Today · " : ""}${fullDate.format(date)}`),
       node("p", count ? `${plural(count.tried, "card")} practised · ${plural(count.successes, "goal")} met`
@@ -165,8 +168,85 @@ function renderAgenda() {
   }
 }
 
+function setupBackups() {
+  const dialog = one<HTMLDialogElement>("#backups");
+  const picker = one<HTMLInputElement>("#backup-file");
+  const download = one<HTMLAnchorElement>("#export-backup");
+  const restore = one<HTMLButtonElement>("#restore-backup");
+  const status = one("#backup-status");
+  let pending: Journal | undefined;
+
+  function reset() {
+    pending = undefined;
+    restore.disabled = true;
+    picker.value = "";
+    status.textContent = "";
+  }
+  function releaseDownload() {
+    if (download.href) URL.revokeObjectURL(download.href);
+    download.removeAttribute("href");
+  }
+  function prepareDownload() {
+    releaseDownload();
+    const blob = new Blob([JSON.stringify(journal, null, 2), "\n"], { type: "application/json" });
+    download.href = URL.createObjectURL(blob);
+    download.download = `table-club-${dayKey(new Date())}.json`;
+  }
+  one("#open-backups").addEventListener("click", () => {
+    reset();
+    prepareDownload();
+    dialog.showModal();
+  });
+  dialog.addEventListener("close", releaseDownload);
+  one("#close-backups").addEventListener("click", () => dialog.close());
+  picker.addEventListener("change", async () => {
+    const file = picker.files?.[0];
+    pending = undefined;
+    restore.disabled = true;
+    status.textContent = "";
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      status.textContent = "This file is too large. Choose a Table Club backup no larger than 10 MiB.";
+      return;
+    }
+    try {
+      const text = await file.text();
+      if (!dialog.open || picker.files?.[0] !== file) return;
+      pending = parseJournal(text);
+      const days = Object.values(pending.days);
+      const tried = days.reduce((sum, day) => sum + day.tried, 0);
+      status.textContent = `Backup: ${plural(tried, "card")} practised across ${plural(days.length, "day")}. Ready to replace your progress.`;
+      restore.disabled = false;
+    } catch (error) {
+      if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error;
+      if (dialog.open && picker.files?.[0] === file) {
+        status.textContent = "Could not read a valid Table Club backup. Your progress has not changed.";
+      }
+    }
+  });
+  restore.addEventListener("click", () => {
+    if (!pending) return;
+    try {
+      persist(pending);
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+      status.textContent = "The browser could not save this backup. Your current progress has not changed.";
+      return;
+    }
+    journal = pending;
+    canSave = true;
+    one("#storage-warning").hidden = true;
+    one("#save-note").textContent = "Progress stays on this device";
+    reset();
+    prepareDownload();
+    renderDesk();
+    status.textContent = "Your settings and practice history have been restored.";
+  });
+}
+
 function show(next: View) {
   view = next;
+  one("#open-backups").hidden = next !== "menu";
   for (const section of document.querySelectorAll<HTMLElement>("[data-view]")) {
     section.hidden = section.dataset.view !== next;
   }
@@ -357,6 +437,7 @@ form.addEventListener("submit", event => {
 load();
 renderDesk();
 setupFullscreen();
+setupBackups();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   if (view === "menu") renderDesk();

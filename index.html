@@ -121,6 +121,23 @@
       </div>
     </section>
   </main>
-  <footer class="wrap"><span><svg class="icon"><use href="#i-lock"/></svg> <span id="save-note">Progress stays on this device</span></span><span class="footer-mark" aria-hidden="true">2 × 3 = 6</span></footer>
+  <footer class="wrap">
+    <div class="journal-tools">
+      <span><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> <span id="save-note">Progress stays on this device</span></span>
+      <button type="button" class="text-button" id="open-backups" aria-haspopup="dialog">Backups</button>
+    </div>
+    <span class="footer-mark" aria-hidden="true">2 × 3 = 6</span>
+  </footer>
+  <dialog id="backups" class="panel backup-dialog" aria-labelledby="backups-title">
+    <div class="agenda-top"><h2 id="backups-title">Progress backups</h2><button type="button" class="icon-button" id="close-backups" aria-label="Close backups"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <p>Save your settings and practice history to a file you can keep or take to another device.</p>
+    <a id="export-backup" class="button primary" download>Export JSON</a>
+    <hr>
+    <label for="backup-file"><b>Restore from a backup</b></label>
+    <p>Choose a Table Club JSON file. Replacing progress overwrites the journal on this device.</p>
+    <input type="file" id="backup-file" accept=".json,application/json">
+    <p id="backup-status" role="status"></p>
+    <button type="button" id="restore-backup" class="button screen-toggle" disabled>Replace progress</button>
+  </dialog>
 </body>
 </html>

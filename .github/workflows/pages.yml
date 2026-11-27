@@ -26,7 +26,7 @@ jobs:
       - name: Collect public site files
         run: |
           mkdir _site
-          cp -R index.html styles.css assets dist _site/
+          cp -R index.html styles.css assets dist LICENSE.md _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
