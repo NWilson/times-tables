@@ -7,6 +7,8 @@ A single-page times tables practice desk. The child can practise without an acco
 - Start a session to choose how to practise. The table shelf is a shortcut to the same setup screen with just one table selected.
 - Today's practice shows cards practised, goals met and practice days in the current Monday–Sunday week.
 - Open the agenda to see today (even before practising) and all previously practised local dates, newest first. Close it with the corner **×**.
+- On mobile and desktop, request page fullscreen on arrival with browser navigation hidden. If the browser requires a user gesture, retry on the first tap or click on the desk. **Enter fullscreen** and **Exit fullscreen** on the desk reflect the browser's actual state, including after Escape. Leaving fullscreen does not interrupt practice or trigger another automatic request.
+- Setup, the agenda, a running session and the recap each have a direct control to return to the desk. Fullscreen is optional: browsers that block it or lack page fullscreen support can still run the entire practice flow.
 
 ## Session setup
 

@@ -59,6 +59,59 @@ const fullDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "full" });
 const shortMonth = new Intl.DateTimeFormat("en-GB", { month: "short" });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+function setupFullscreen() {
+  const desk = one('[data-view="menu"]');
+  const toggle = one<HTMLButtonElement>("#fullscreen-toggle");
+  const note = one("#fullscreen-note");
+  const root = document.documentElement;
+  if (!document.fullscreenEnabled || typeof root.requestFullscreen !== "function") {
+    note.textContent = "Page fullscreen isn’t available in this browser.";
+    return;
+  }
+
+  function sync() {
+    toggle.textContent = document.fullscreenElement ? "Exit fullscreen" : "Enter fullscreen";
+  }
+  function firstTap(event: MouseEvent) {
+    if (event.isTrusted && event.target instanceof Node && !toggle.contains(event.target) && !document.fullscreenElement) {
+      void change("first tap");
+    }
+  }
+  async function change(source: "arrival" | "first tap" | "button") {
+    if (toggle.disabled) return;
+    const exiting = Boolean(document.fullscreenElement);
+    if (exiting && source !== "button") return;
+    toggle.disabled = true;
+    note.textContent = "";
+    try {
+      if (exiting) await document.exitFullscreen();
+      else await root.requestFullscreen({ navigationUI: "hide" });
+    } catch (error) {
+      if (!(error instanceof TypeError || error instanceof DOMException)) throw error;
+      if (source === "arrival") {
+        note.textContent = "Tap the desk to open fullscreen.";
+        desk.addEventListener("click", firstTap, { capture: true, once: true });
+      } else {
+        note.textContent = exiting ? "Use your browser’s fullscreen control to exit."
+          : "Your browser didn’t allow fullscreen. You can still practise here.";
+      }
+    } finally {
+      sync();
+      toggle.disabled = false;
+    }
+  }
+
+  document.addEventListener("fullscreenchange", () => {
+    desk.removeEventListener("click", firstTap, true);
+    note.textContent = "";
+    sync();
+  });
+  toggle.addEventListener("click", () => void change("button"));
+  toggle.hidden = false;
+  sync();
+  void change("arrival");
+}
+
 function dateHeader(now: Date) {
   const date = one<HTMLTimeElement>("#today-date");
   date.dateTime = dayKey(now);
@@ -303,6 +356,7 @@ form.addEventListener("submit", event => {
 
 load();
 renderDesk();
+setupFullscreen();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   if (view === "menu") renderDesk();

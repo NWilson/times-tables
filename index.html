@@ -33,10 +33,14 @@
     <p id="storage-warning" class="notice" role="status" hidden></p>
     <section data-view="menu" aria-labelledby="desk-title">
       <div class="intro">
-        <p class="eyebrow"><span class="marker"></span> Times tables studio</p>
+        <div class="desk-topline">
+          <p class="eyebrow"><span class="marker"></span> Times tables studio</p>
+          <button type="button" class="text-button screen-toggle" id="fullscreen-toggle" hidden>Enter fullscreen</button>
+        </div>
         <h1 id="desk-title" tabindex="-1">Your practice desk<span class="purple">.</span></h1>
         <p>A little number practice, one flashcard at a time.</p>
       </div>
+      <p class="screen-note" id="fullscreen-note" role="status"></p>
       <div class="desk-grid">
         <article class="hero">
           <div class="hero-copy">

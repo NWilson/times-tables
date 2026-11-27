@@ -78,6 +78,9 @@ main { padding-top: clamp(25px, 4vw, 48px); }
 .done.current .week-dot { border-color: var(--purple); }
 .text-button, .back-button { gap: 7px; min-height: 44px; padding: 6px 0; font-size: .9rem; font-weight: 700; }
 .text-button { color: var(--purple); }
+.desk-topline { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.screen-toggle { padding-inline: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
+.screen-note:not(:empty) { color: var(--muted); font-size: .86rem; margin: -12px 0 16px; }
 .back-button { color: var(--muted); display: inline-flex; }
 .text-button:hover:enabled, .back-button:hover { text-decoration: underline; }
 .today-panel .text-button { margin-top: auto; justify-content: space-between; padding: 12px 0 0; border-top: 1px solid var(--line); }
