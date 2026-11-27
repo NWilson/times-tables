@@ -1,0 +1,14 @@
+{
+  "name": "table-club",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test",
+    "start": "node server.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

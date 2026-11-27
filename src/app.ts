@@ -1,0 +1,311 @@
+import { dayKey, isJournal, madeGoal, makePicker, newJournal, record, tables, validOptions } from "./core.js";
+import type { Card, Options } from "./core.js";
+
+function one<E extends Element = HTMLElement>(selector: string, root: ParentNode = document): E {
+  const element = root.querySelector<E>(selector);
+  if (!element) throw new Error(`Missing page element: ${selector}`);
+  return element;
+}
+
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+const storageKey = "table-club.journal.v1";
+let journal = newJournal();
+let canSave = true;
+
+function storageWarning(message: string) {
+  canSave = false;
+  const notice = one("#storage-warning");
+  notice.textContent = message;
+  notice.hidden = false;
+  one("#save-note").textContent = "Practice is not being saved";
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw === null) return;
+    const value: unknown = JSON.parse(raw);
+    if (isJournal(value)) journal = value;
+    else storageWarning("Your saved journal could not be read. You can practise without overwriting it.");
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      storageWarning("Your saved journal could not be read. You can practise without overwriting it.");
+    } else if (error instanceof DOMException) {
+      storageWarning("Storage is unavailable. Practice will only last until you leave this page.");
+    } else throw error;
+  }
+}
+
+function save() {
+  if (!canSave) return;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(journal));
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+    storageWarning("The browser could not save your practice. New progress will only last on this page.");
+  }
+}
+
+type View = "menu" | "options" | "session" | "agenda" | "summary";
+let view: View = "menu";
+const dateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const fullDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "full" });
+const shortMonth = new Intl.DateTimeFormat("en-GB", { month: "short" });
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function dateHeader(now: Date) {
+  const date = one<HTMLTimeElement>("#today-date");
+  date.dateTime = dayKey(now);
+  date.textContent = dateFormat.format(now);
+}
+
+function renderDesk(now = new Date()) {
+  dateHeader(now);
+  const today = dayKey(now);
+  one("#today-tried").textContent = String(journal.days[today]?.tried ?? 0);
+  one("#today-success").textContent = String(journal.days[today]?.successes ?? 0);
+  const week = one("#week");
+  week.replaceChildren();
+  const date = new Date(now);
+  date.setDate(now.getDate() - (now.getDay() + 6) % 7);
+  for (const letter of "MTWTFSS") {
+    const key = dayKey(date);
+    const count = journal.days[key]?.tried ?? 0;
+    const day = node("div", undefined, "week-day");
+    day.classList.toggle("current", key === today);
+    day.classList.toggle("done", count > 0);
+    day.title = `${fullDate.format(date)}: ${plural(count, "card")}`;
+    day.setAttribute("role", "img");
+    day.setAttribute("aria-label", day.title);
+    day.append(node("span", count ? "✓" : "", "week-dot"), node("span", letter));
+    week.append(day);
+    date.setDate(date.getDate() + 1);
+  }
+}
+
+function renderAgenda() {
+  const now = new Date();
+  dateHeader(now);
+  const today = dayKey(now);
+  const days = new Set([today, ...Object.keys(journal.days)]);
+  const list = one("#agenda-list");
+  list.replaceChildren();
+  for (const key of [...days].sort().reverse()) {
+    const date = new Date(`${key}T12:00:00`);
+    const count = journal.days[key];
+    const row = node("li", undefined, "panel agenda-row");
+    const stamp = node("div", shortMonth.format(date), "day-stamp");
+    stamp.setAttribute("aria-hidden", "true");
+    stamp.append(node("strong", String(date.getDate())));
+    const body = node("div");
+    body.append(node("b", `${key === today ? "Today · " : ""}${fullDate.format(date)}`),
+      node("p", count ? `${plural(count.tried, "card")} practised · ${plural(count.successes, "goal")} met`
+        : "No cards yet. Your practice will appear here."));
+    row.append(stamp, body);
+    list.append(row);
+  }
+}
+
+function show(next: View) {
+  view = next;
+  for (const section of document.querySelectorAll<HTMLElement>("[data-view]")) {
+    section.hidden = section.dataset.view !== next;
+  }
+  if (next === "menu") renderDesk();
+  if (next === "agenda") renderAgenda();
+  window.scrollTo(0, 0);
+  one(`[data-view="${next}"] h1`).focus({ preventScroll: true });
+}
+
+const form = one<HTMLFormElement>("#options-form");
+const begin = one<HTMLButtonElement>("#begin");
+const tableInputs: HTMLInputElement[] = [];
+
+function selectionHint() {
+  const count = tableInputs.filter(input => input.checked).length;
+  begin.disabled = count === 0;
+  one("#selection-hint").textContent = count ? `${plural(count, "table")} selected` : "Pick at least one table to begin.";
+}
+
+function openOptions(onlyTable?: number) {
+  const settings = journal.options;
+  one<HTMLSelectElement>('[name="count"]', form).value = String(settings.count);
+  one<HTMLSelectElement>('[name="seconds"]', form).value = String(settings.seconds);
+  one<HTMLInputElement>(`[name="mode"][value="${settings.mode}"]`, form).checked = true;
+  for (const input of tableInputs) {
+    input.checked = onlyTable === undefined ? settings.tables.includes(Number(input.value)) : Number(input.value) === onlyTable;
+  }
+  selectionHint();
+  show("options");
+}
+
+for (const table of tables) {
+  const tile = node("button", String(table), `shelf-tile t${(table - 2) % 6}`);
+  tile.type = "button";
+  tile.setAttribute("aria-label", `Practise the ${table} times table`);
+  tile.addEventListener("click", () => openOptions(table));
+  one("#shelf-tiles").append(tile);
+  const label = node("label", undefined, "table-option");
+  const input = node("input");
+  input.type = "checkbox";
+  input.name = "tables";
+  input.value = String(table);
+  input.setAttribute("aria-label", `${table} times table`);
+  label.append(input, node("span", String(table)));
+  one("#table-options").append(label);
+  tableInputs.push(input);
+}
+form.addEventListener("change", selectionHint);
+one("#start").addEventListener("click", () => openOptions());
+one("#again").addEventListener("click", () => openOptions());
+one("#open-agenda").addEventListener("click", () => show("agenda"));
+
+type Session = {
+  options: Options;
+  pick: () => Card;
+  card: Card;
+  started: number;
+  tried: number;
+  successes: number;
+  revealing: boolean;
+  digits: string;
+};
+let session: Session | undefined;
+let frame = 0;
+let revealTimeout = 0;
+const skip = one<HTMLButtonElement>("#skip");
+const keypad = one("#keypad");
+const answer = one("#answer");
+const question = one("#question");
+const fill = one("#timer-fill");
+const hint = one("#card-hint");
+
+function stopTimers() {
+  cancelAnimationFrame(frame);
+  clearTimeout(revealTimeout);
+}
+
+function drawCard(s: Session) {
+  s.digits = "";
+  s.revealing = false;
+  answer.textContent = "";
+  skip.disabled = false;
+  for (const key of keypad.querySelectorAll("button")) key.disabled = false;
+  const seconds = s.options.seconds;
+  one("#question-number").textContent = `Card ${s.tried + 1} of ${s.options.count}`;
+  question.textContent = `${s.card.table} × ${s.card.factor} =`;
+  hint.textContent = seconds ? `${seconds}-second goal · Keep trying when the bar fills.` : "Tap or type your answer.";
+  one("#timer").hidden = !seconds;
+  fill.style.transform = "scaleX(0)";
+  question.focus({ preventScroll: true });
+  s.started = performance.now();
+  if (seconds) {
+    const tick = () => {
+      const progress = Math.min(1, (performance.now() - s.started) / (seconds * 1000));
+      fill.style.transform = `scaleX(${progress})`;
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+  }
+}
+
+function advance(s: Session) {
+  if (s.tried === s.options.count) {
+    one("#result-tried").textContent = String(s.tried);
+    one("#result-success").textContent = String(s.successes);
+    session = undefined;
+    show("summary");
+  } else {
+    s.card = s.pick();
+    drawCard(s);
+  }
+}
+
+function finishCard(s: Session, skipped: boolean) {
+  const success = madeGoal(s.options.seconds, performance.now() - s.started, skipped);
+  stopTimers();
+  s.tried++;
+  if (success) s.successes++;
+  record(journal, s.card, success, new Date());
+  save();
+  if (!skipped) {
+    advance(s);
+    return;
+  }
+  s.revealing = true;
+  skip.disabled = true;
+  for (const key of keypad.querySelectorAll("button")) key.disabled = true;
+  answer.textContent = String(s.card.table * s.card.factor);
+  hint.textContent = "Take a look at the answer. Moving on in 5 seconds.";
+  revealTimeout = window.setTimeout(() => advance(s), 5000);
+}
+
+function press(key: string) {
+  const s = session;
+  if (!s || s.revealing) return;
+  if (key === "back") s.digits = s.digits.slice(0, -1);
+  else if (/^\d$/.test(key) && s.digits.length < 3) s.digits += key;
+  else return;
+  answer.textContent = s.digits;
+  if (s.digits === String(s.card.table * s.card.factor)) finishCard(s, false);
+}
+
+for (const key of [..."1234567890", "back"]) {
+  const button = node("button", key);
+  button.type = "button";
+  button.dataset.key = key;
+  if (key === "back") {
+    button.setAttribute("aria-label", "Backspace");
+    button.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg>';
+  }
+  button.addEventListener("click", () => press(key));
+  keypad.append(button);
+}
+document.addEventListener("keydown", event => {
+  if (view !== "session" || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+  if (event.key === "Backspace" || /^\d$/.test(event.key)) {
+    event.preventDefault();
+    if (!event.repeat) press(event.key === "Backspace" ? "back" : event.key);
+  }
+});
+skip.addEventListener("click", () => {
+  if (session && !session.revealing) finishCard(session, true);
+});
+for (const button of document.querySelectorAll("[data-home]")) {
+  button.addEventListener("click", () => {
+    stopTimers();
+    session = undefined;
+    show("menu");
+  });
+}
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  const fields = new FormData(form);
+  const options = { count: Number(fields.get("count")), seconds: Number(fields.get("seconds")),
+    mode: fields.get("mode"), tables: fields.getAll("tables").map(Number) };
+  if (!validOptions(options)) {
+    one("#selection-hint").textContent = "Choose a question count, timer, practice style and at least one table.";
+    return;
+  }
+  journal.options = options;
+  save();
+  const pick = makePicker(options, journal);
+  session = { options, pick, card: pick(), started: 0, tried: 0, successes: 0, digits: "", revealing: false };
+  show("session");
+  drawCard(session);
+});
+
+load();
+renderDesk();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (view === "menu") renderDesk();
+  else if (view === "agenda") renderAgenda();
+  else dateHeader(new Date());
+});

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf8f3">
+  <title>Table Club · Times tables practice</title>
+  <link rel="icon" href="./assets/club.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./dist/app.js"></script>
+</head>
+<body>
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-14 4h2m4 0h2"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 24 24"><path d="m6 17-2 .2a2 2 0 0 1-2-2L2 6a2 2 0 0 1 2-2l12-.2"/><rect x="7" y="8" width="15" height="12" rx="2" transform="rotate(5 14 14)"/><path d="m12 13 3 3m0-3-3 3"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4m-4 5h4m-4 5h4m5-9h5m-5 4h4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-delete" viewBox="0 0 24 24"><path d="M9 5h12v14H9l-7-7zM11 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 2.8 6.4 7 1-5.2 4.9 1.3 7-5.9-3.5-6 3.5 1.3-7L2 9.4l7.2-1z"/></symbol>
+  </svg>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="brand"><img src="./assets/club.svg" alt="" width="42" height="42">Table Club</div>
+      <div class="date-chip"><svg class="icon"><use href="#i-calendar"/></svg><time id="today-date"></time></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript><p>This flashcard desk needs JavaScript. Enable it to start practising.</p></noscript>
+    <p id="storage-warning" class="notice" role="status" hidden></p>
+    <section data-view="menu" aria-labelledby="desk-title">
+      <div class="intro">
+        <p class="eyebrow"><span class="marker"></span> Times tables studio</p>
+        <h1 id="desk-title" tabindex="-1">Your practice desk<span class="purple">.</span></h1>
+        <p>A little number practice, one flashcard at a time.</p>
+      </div>
+      <div class="desk-grid">
+        <article class="hero">
+          <div class="hero-copy">
+            <span class="tag"><svg class="icon"><use href="#i-cards"/></svg> Flashcards</span>
+            <h2>Ready, set,<br><em>multiply!</em></h2>
+            <button type="button" class="button primary" id="start">Start a session <svg class="icon"><use href="#i-arrow"/></svg></button>
+          </div>
+          <img class="mascot" src="./assets/calculator.svg" alt="" width="255" height="245">
+        </article>
+        <article class="today-panel panel">
+          <div class="panel-heading"><span class="icon-tile mint"><svg class="icon"><use href="#i-book"/></svg></span><h2>Today’s practice</h2></div>
+          <div class="metrics">
+            <div><strong id="today-tried">0</strong><span>Cards practised</span></div>
+            <div><strong id="today-success">0</strong><span>Goals met</span></div>
+          </div>
+          <div class="week" id="week" aria-label="Practice this week"></div>
+          <button type="button" id="open-agenda" class="text-button">Open agenda <svg class="icon"><use href="#i-arrow"/></svg></button>
+        </article>
+      </div>
+      <section class="shelf panel" aria-labelledby="shelf-title">
+        <div class="shelf-head">
+          <div><p class="eyebrow">Quick practice</p><h2 id="shelf-title">The table shelf</h2></div>
+          <p>Pick a tile to practise just that table.</p>
+        </div>
+        <div class="shelf-tiles" id="shelf-tiles"></div>
+      </section>
+    </section>
+
+    <section data-view="options" class="inner-view" aria-labelledby="options-title" hidden>
+      <button type="button" class="back-button" data-home><svg class="icon"><use href="#i-back"/></svg> Practice desk</button>
+      <div class="intro"><p class="eyebrow"><span class="marker"></span> Session setup</p><h1 id="options-title" tabindex="-1">Make it yours<span class="purple">.</span></h1><p>Choose your cards and how you’d like to practise.</p></div>
+      <form class="panel settings" id="options-form">
+        <div class="field-pair">
+          <label>Number of questions<select name="count"><option value="5">5 questions</option><option value="10">10 questions</option><option value="20">20 questions</option></select></label>
+          <label>Timer per question<select name="seconds"><option value="0">No timer</option><option value="6">6 seconds</option><option value="12">12 seconds</option></select></label>
+        </div>
+        <fieldset><legend>Practice style</legend>
+          <div class="style-choices">
+            <label><input type="radio" name="mode" value="uniform"><span><b>Uniform</b><small>Shuffle every card equally.</small></span></label>
+            <label><input type="radio" name="mode" value="spaced"><span><b>Spaced repetition</b><small>See tricky cards more often.</small></span></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>Times tables</legend><p class="field-note">Choose one or more, from 2 to 12.</p><div id="table-options" class="table-options"></div></fieldset>
+        <div class="form-end"><p id="selection-hint" aria-live="polite"></p><button id="begin" class="button primary">Begin practice <svg class="icon"><use href="#i-arrow"/></svg></button></div>
+      </form>
+    </section>
+
+    <section data-view="session" class="inner-view session" aria-labelledby="question" hidden>
+      <div class="session-nav">
+        <button type="button" data-home class="back-button"><svg class="icon"><use href="#i-close"/></svg> Exit to desk</button>
+        <span id="question-number" class="eyebrow"></span>
+        <button type="button" class="text-button" id="skip">Skip <svg class="icon"><use href="#i-arrow"/></svg></button>
+      </div>
+      <div class="flashcard panel">
+        <p id="practice-label" class="eyebrow">Flashcard practice</p>
+        <h1 id="question" tabindex="-1"></h1>
+        <output id="answer" aria-label="Your answer" aria-live="polite"></output>
+        <p id="card-hint" class="flash-hint" role="status"></p>
+        <div id="timer" class="timer" hidden><div id="timer-fill"></div></div>
+      </div>
+      <div id="keypad" class="keypad" role="group" aria-label="Number pad"></div>
+    </section>
+
+    <section data-view="agenda" class="inner-view" aria-labelledby="agenda-title" hidden>
+      <div class="agenda-top"><p class="eyebrow"><span class="marker"></span> Practice journal</p><button type="button" class="icon-button" data-home aria-label="Close agenda"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="intro"><h1 id="agenda-title" tabindex="-1">Your agenda<span class="purple">.</span></h1><p>A day-by-day look at your times tables practice.</p></div>
+      <ol class="agenda-list" id="agenda-list"></ol>
+    </section>
+
+    <section data-view="summary" class="inner-view" aria-labelledby="summary-title" hidden>
+      <div class="summary panel">
+        <span class="icon-tile gold"><svg class="icon"><use href="#i-star"/></svg></span>
+        <p class="eyebrow">Session complete</p><h1 id="summary-title" tabindex="-1">Nice practice<span class="purple">!</span></h1>
+        <p>Another round for your practice journal.</p>
+        <div class="metrics"><div><strong id="result-tried"></strong><span>Cards practised</span></div><div><strong id="result-success"></strong><span>Goals met</span></div></div>
+        <button type="button" class="button primary" id="again">Practise again <svg class="icon"><use href="#i-arrow"/></svg></button>
+        <button type="button" class="back-button" data-home>Back to desk</button>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><span><svg class="icon"><use href="#i-lock"/></svg> <span id="save-note">Progress stays on this device</span></span><span class="footer-mark" aria-hidden="true">2 × 3 = 6</span></footer>
+</body>
+</html>
