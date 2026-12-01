@@ -6,18 +6,23 @@ Table Club is a times tables flashcard game for phones, tablets and desktops. Ty
 
 ## Try a round
 
-1. Pick a tile from **The table shelf** to practise one table, or choose **Start a session** to mix tables from 2 to 12.
-2. Choose 5, 10 or 20 cards. **Uniform** shuffles the deck; **Spaced repetition** shows tricky cards more often. For a relaxed first round, try five cards with no timer.
-3. Use **Backspace** to edit, **Enter** to submit, or **Skip** to see the answer for five seconds. Choose no pause, three seconds or six seconds between questions. A wrong submission normally shows the correct answer for five seconds instead. **Advance on timeout** ends timed questions at the deadline and turns off wrong-answer reveals, but never changes Skip.
-4. Open **Agenda** on the desk to see how much practice you've done each day. You can leave a session early without losing the cards you've finished.
+1. Pick a tile under **Quick practice** to practise one table, or choose **Start a session** to mix tables from 2 to 12.
+2. Choose 15, 25 or 35 cards. **Mixed** uses table weights based on the DfE check; **Spaced repetition** shows tricky facts more often. Neither style asks a fact twice, even in reverse. A small table selection can make the round shorter.
+3. Use **Backspace** to edit, **Enter** to submit, or **Skip** to see the answer for five seconds. Choose no pause, three seconds or six seconds between questions. A wrong submission normally shows the correct answer for five seconds instead. With **Advance on timeout** enabled, a correct answer at zero counts without pressing Enter, and wrong answers aren't revealed unless you use Skip.
+4. Choose **Open agenda** on the desk for daily outcome and score charts, or **Open progress** for a colour-coded grid of the last 30 days of practice. Slower or missed facts appear more often in spaced repetition. Reversed facts such as 4 × 7 and 7 × 4 are tracked separately.
+5. After a round, see how many answers you submitted and got right, plus charts for all cards in that round. You can leave a session early without losing the cards you've finished.
 
 The desk has an **Enter fullscreen** / **Exit fullscreen** button on browsers that support it. If fullscreen needs a tap first or isn't available, you can still play.
 
+For touch testing, find **Touch diagnostics** below the recap (or on the desk after leaving a round early). Choose **Download touch JSON** to save that round's browser events and analysis. The trace is separate from progress backups and is discarded on reload or when the next round starts.
+
 ## Where progress goes
 
-No account is needed. This browser keeps your settings and a log of each finished question, including what was entered, the outcome, when it happened and how long it took. Table Club doesn't send answers to a server. Older journals and backups that contain only totals keep their settings but start with an empty practice history. Clearing site data erases progress unless you've kept a backup.
+No account is needed. This browser keeps your settings and a log of each finished question, including the outcome, when it happened, how long it took and any incorrect submission. Table Club doesn't send answers to a server. Saves and backups from the last deployed version (version 2) can be upgraded; other old formats are not supported. Clearing site data erases progress unless you've kept a backup.
 
 To keep a copy or move to another device, open **Backups** beside the lock at the foot of the desk and choose **Export JSON**. On the other device, open **Backups**, choose the file, check its summary, then select **Replace progress**. This replaces the existing settings and history rather than merging them. Closing the window before confirming changes nothing.
+
+Table Club saves about 30 seconds after the last answer, or sooner when you finish, exit, or leave the page. It asks the browser to protect saved progress from automatic eviction. If browser storage fills up, Table Club tries to save by dropping the oldest answers without trimming below 1,000. It reports storage issues without stopping practice. Backups use the same [compact journal format](./journal.schema.json) as browser storage and can still be exported if saving fails.
 
 ## Run locally
 

@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#faf8f3">
   <title>Table Club · Times tables practice</title>
   <link rel="icon" href="./assets/club.svg" type="image/svg+xml">
@@ -14,7 +14,6 @@
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-14 4h2m4 0h2"/></symbol>
-    <symbol id="i-cards" viewBox="0 0 24 24"><path d="m6 17-2 .2a2 2 0 0 1-2-2L2 6a2 2 0 0 1 2-2l12-.2"/><rect x="7" y="8" width="15" height="12" rx="2" transform="rotate(5 14 14)"/><path d="m12 13 3 3m0-3-3 3"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4m-4 5h4m-4 5h4m5-9h5m-5 4h4"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-delete" viewBox="0 0 24 24"><path d="M9 5h12v14H9l-7-7zM11 9l6 6m0-6-6 6"/></symbol>
@@ -30,22 +29,15 @@
   </header>
   <main class="wrap">
     <noscript><p>This flashcard desk needs JavaScript. Enable it to start practising.</p></noscript>
-    <p id="storage-warning" class="notice" role="status" hidden></p>
     <section data-view="menu" aria-labelledby="desk-title">
-      <div class="intro">
-        <div class="desk-topline">
-          <p class="eyebrow"><span class="marker"></span> Times tables studio</p>
-          <button type="button" class="text-button screen-toggle" id="fullscreen-toggle" hidden>Enter fullscreen</button>
-        </div>
-        <h1 id="desk-title" tabindex="-1">Your practice desk<span class="purple">.</span></h1>
-        <p>A little number practice, one flashcard at a time.</p>
+      <div class="desk-topline">
+        <button type="button" class="text-button screen-toggle" id="fullscreen-toggle" hidden>Enter fullscreen</button>
       </div>
       <p class="screen-note" id="fullscreen-note" role="status"></p>
       <div class="desk-grid">
         <article class="hero">
           <div class="hero-copy">
-            <span class="tag"><svg class="icon"><use href="#i-cards"/></svg> Flashcards</span>
-            <h2>Ready, set,<br><em>multiply!</em></h2>
+            <h1 id="desk-title" tabindex="-1">Ready, set,<br><em>multiply!</em></h1>
             <button type="button" class="button primary" id="start">Start a session <svg class="icon"><use href="#i-arrow"/></svg></button>
           </div>
           <img class="mascot" src="./assets/calculator.svg" alt="" width="255" height="245">
@@ -57,12 +49,15 @@
             <div><strong id="today-success">0</strong><span>Goals met</span></div>
           </div>
           <div class="week" id="week" aria-label="Practice this week"></div>
-          <button type="button" id="open-agenda" class="text-button">Open agenda <svg class="icon"><use href="#i-arrow"/></svg></button>
+          <div class="desk-links">
+            <button type="button" id="open-agenda" class="text-button">Open agenda <svg class="icon"><use href="#i-arrow"/></svg></button>
+            <button type="button" id="open-progress" class="text-button">Open progress <svg class="icon"><use href="#i-arrow"/></svg></button>
+          </div>
         </article>
       </div>
       <section class="shelf panel" aria-labelledby="shelf-title">
         <div class="shelf-head">
-          <div><p class="eyebrow">Quick practice</p><h2 id="shelf-title">The table shelf</h2></div>
+          <h2 id="shelf-title">Quick practice</h2>
           <p>Pick a tile to practise just that table.</p>
         </div>
         <div class="shelf-tiles" id="shelf-tiles"></div>
@@ -71,20 +66,20 @@
 
     <section data-view="options" class="inner-view" aria-labelledby="options-title" hidden>
       <button type="button" class="back-button" data-home><svg class="icon"><use href="#i-back"/></svg> Practice desk</button>
-      <div class="intro"><p class="eyebrow"><span class="marker"></span> Session setup</p><h1 id="options-title" tabindex="-1">Make it yours<span class="purple">.</span></h1><p>Choose your cards and how you’d like to practise.</p></div>
+      <h1 class="intro" id="options-title" tabindex="-1">Session setup</h1>
       <form class="panel settings" id="options-form">
         <div class="field-pair">
-          <label>Number of questions<select name="count"><option value="5">5 questions</option><option value="10">10 questions</option><option value="20">20 questions</option></select></label>
+          <label>Number of questions<select name="count"><option value="15">15 questions</option><option value="25">25 questions</option><option value="35">35 questions</option></select></label>
           <label>Timer per question<select name="seconds"><option value="0">No timer</option><option value="6">6 seconds</option><option value="12">12 seconds</option></select></label>
           <label>Pause between questions<select name="pauseSeconds"><option value="0">No pause</option><option value="3">3 seconds</option><option value="6">6 seconds</option></select></label>
           <div class="timeout-option">
             <label><input type="checkbox" name="advanceOnTimeout" aria-describedby="timeout-help"> Advance on timeout</label>
-            <p class="field-note" id="timeout-help">Finish timed cards when the bar fills. Also hide the answer after an incorrect Enter.</p>
+            <p class="field-note" id="timeout-help">Accept a correct answer when time runs out. Also hide the answer after an incorrect Enter.</p>
           </div>
         </div>
         <fieldset><legend>Practice style</legend>
           <div class="style-choices">
-            <label><input type="radio" name="mode" value="uniform"><span><b>Uniform</b><small>Shuffle every card equally.</small></span></label>
+            <label><input type="radio" name="mode" value="mixed"><span><b>Mixed</b><small>Ask more from the 6, 7, 8, 9 and 12 times tables.</small></span></label>
             <label><input type="radio" name="mode" value="spaced"><span><b>Spaced repetition</b><small>See tricky cards more often.</small></span></label>
           </div>
         </fieldset>
@@ -99,39 +94,68 @@
         <span id="question-number" class="eyebrow"></span>
         <button type="button" class="text-button" id="skip">Skip <svg class="icon"><use href="#i-arrow"/></svg></button>
       </div>
-      <div class="flashcard panel">
-        <p id="practice-label" class="eyebrow">Flashcard practice</p>
-        <h1 id="question" tabindex="-1"></h1>
-        <output id="answer" aria-label="Your answer" aria-live="polite"></output>
+      <div class="flashcard">
+        <div id="timer" class="timer" role="timer" hidden>Time left: <strong id="time-left"></strong></div>
+        <div class="equation">
+          <h1 id="question" tabindex="-1"></h1>
+          <output id="answer" aria-label="Your answer" aria-live="polite"></output>
+        </div>
         <p id="card-hint" class="flash-hint" role="status"></p>
-        <div id="timer" class="timer" hidden><div id="timer-fill"></div></div>
       </div>
       <div id="keypad" class="keypad" role="group" aria-label="Number pad"></div>
     </section>
 
     <section data-view="agenda" class="inner-view" aria-labelledby="agenda-title" hidden>
-      <div class="agenda-top"><p class="eyebrow"><span class="marker"></span> Practice journal</p><button type="button" class="icon-button" data-home aria-label="Close agenda"><svg class="icon"><use href="#i-close"/></svg></button></div>
-      <div class="intro"><h1 id="agenda-title" tabindex="-1">Your agenda<span class="purple">.</span></h1><p>A day-by-day look at your times tables practice.</p></div>
+      <div class="agenda-top intro">
+        <h1 id="agenda-title" tabindex="-1">Your agenda<span class="purple">.</span></h1>
+        <button type="button" class="icon-button" data-home aria-label="Close agenda"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <p class="chart-note">Incorrect includes timeouts.</p>
       <ol class="agenda-list" id="agenda-list"></ol>
+    </section>
+
+    <section data-view="progress" class="inner-view" aria-labelledby="progress-title" hidden>
+      <div class="agenda-top intro">
+        <h1 id="progress-title" tabindex="-1">Your progress<span class="purple">.</span></h1>
+        <button type="button" class="icon-button" data-home aria-label="Close progress"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="panel progress-panel">
+        <p id="facts-help">Scores from the last 30 days. Rows are the first number; columns are the second.</p>
+        <table class="facts" aria-describedby="facts-help">
+          <caption class="sr-only">Times tables scores</caption>
+          <thead><tr id="fact-factors"><td aria-hidden="true">×</td></tr></thead>
+          <tbody id="facts-body"></tbody>
+        </table>
+        <ul class="score-legend" id="score-legend" aria-label="Score bands"></ul>
+      </div>
     </section>
 
     <section data-view="summary" class="inner-view" aria-labelledby="summary-title" hidden>
       <div class="summary panel">
         <span class="icon-tile gold"><svg class="icon"><use href="#i-star"/></svg></span>
-        <p class="eyebrow">Session complete</p><h1 id="summary-title" tabindex="-1">Nice practice<span class="purple">!</span></h1>
-        <p>Another round for your practice journal.</p>
-        <div class="metrics"><div><strong id="result-tried"></strong><span>Cards practised</span></div><div><strong id="result-success"></strong><span>Goals met</span></div></div>
+        <h1 id="summary-title" tabindex="-1">Session complete</h1>
+        <ul class="summary-counts">
+          <li>Answered: <strong id="result-answered"></strong></li>
+          <li>Correct: <strong id="result-correct"></strong></li>
+        </ul>
+        <div id="result-charts"></div>
+        <p class="chart-note">Incorrect includes timeouts.</p>
         <button type="button" class="button primary" id="again">Practise again <svg class="icon"><use href="#i-arrow"/></svg></button>
         <button type="button" class="back-button" data-home>Back to desk</button>
       </div>
     </section>
+    <aside id="touch-debug" class="panel inner-view touch-debug" aria-labelledby="touch-debug-title" hidden>
+      <h2 id="touch-debug-title">Touch diagnostics</h2>
+      <p>These are the events this browser reported for the last practice session. The log stays on this page unless you download it.</p>
+      <a id="touch-download" class="button screen-toggle" download>Download touch JSON</a>
+      <pre id="touch-report"></pre>
+    </aside>
   </main>
   <footer class="wrap">
     <div class="journal-tools">
-      <span><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> <span id="save-note">Progress stays on this device</span></span>
+      <span><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> <span id="save-note" role="status">Progress stays on this device</span></span>
       <button type="button" class="text-button" id="open-backups" aria-haspopup="dialog">Backups</button>
     </div>
-    <span class="footer-mark" aria-hidden="true">2 × 3 = 6</span>
   </footer>
   <dialog id="backups" class="panel backup-dialog" aria-labelledby="backups-title">
     <div class="agenda-top"><h2 id="backups-title">Progress backups</h2><button type="button" class="icon-button" id="close-backups" aria-label="Close backups"><svg class="icon"><use href="#i-close"/></svg></button></div>
@@ -139,10 +163,14 @@
     <a id="export-backup" class="button primary" download>Export JSON</a>
     <hr>
     <label for="backup-file"><b>Restore from a backup</b></label>
-    <p>Choose a Table Club JSON file. Replacing progress overwrites the journal on this device.</p>
+    <p>Choose a Table Club JSON file. Replacing progress overwrites this device’s journal. If storage is full, the oldest cards may be left out.</p>
     <input type="file" id="backup-file" accept=".json,application/json">
     <p id="backup-status" role="status"></p>
     <button type="button" id="restore-backup" class="button screen-toggle" disabled>Replace progress</button>
   </dialog>
+  <div id="error-report" class="error-report">
+    <span id="error-message" role="status"></span>
+    <button type="button" class="icon-button" id="close-error-report" aria-label="Dismiss message" hidden><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
 </body>
 </html>

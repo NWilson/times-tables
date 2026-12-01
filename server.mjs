@@ -7,6 +7,7 @@ const files = new Map([
   ["/styles.css", "text/css; charset=utf-8"],
   ["/dist/app.js", "text/javascript; charset=utf-8"],
   ["/dist/core.js", "text/javascript; charset=utf-8"],
+  ["/dist/touch-debug.js", "text/javascript; charset=utf-8"],
   ["/assets/club.svg", "image/svg+xml"],
   ["/assets/calculator.svg", "image/svg+xml"],
 ]);

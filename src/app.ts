@@ -1,5 +1,7 @@
-import { dayKey, madeGoal, makePicker, newJournal, parseJournal, replay, tables, tallyAnswer, transition, validOptions } from "./core.js";
-import type { Answer, Card, Journal, Options, Outcome } from "./core.js";
+import { availableQuestions, chartOutcomes, dayKey, encodeJournal, factScores, madeGoal, makeDeck, newJournal, parseJournal, persistJournal, replay, scoreBand,
+  scoreBands, scoreForFact, submissionOutcome, summarise, tables, transition, validOptions } from "./core.js";
+import type { Answer, Card, Journal, Options, PracticeStats } from "./core.js";
+import { recordTouch, touchReportText } from "./touch-debug.js";
 
 function one<E extends Element = HTMLElement>(selector: string, root: ParentNode = document): E {
   const element = root.querySelector<E>(selector);
@@ -14,55 +16,141 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, clas
   return element;
 }
 
-const storageKey = "table-club.journal.v1";
-let journal = newJournal();
-let totals = replay(journal);
-let canSave = true;
+const storageKey = "table-club.journal.v4";
+const deployedStorageKey = "table-club.journal.v1";
+const saveDelayMs = 30_000;
+const errorDurationMs = 8_000;
+const errorBubble = one("#error-report");
+const errorMessage = one("#error-message");
+const closeError = one<HTMLButtonElement>("#close-error-report");
+let errorTimer = 0;
 
-function storageWarning(message: string) {
-  canSave = false;
-  const notice = one("#storage-warning");
-  notice.textContent = message;
-  notice.hidden = false;
-  one("#save-note").textContent = "Practice is not being saved";
+function dismissError() {
+  clearTimeout(errorTimer);
+  errorMessage.textContent = "";
+  closeError.hidden = true;
+}
+
+function reportError(message: string) {
+  clearTimeout(errorTimer);
+  closeError.hidden = false;
+  errorMessage.textContent = message;
+  errorTimer = window.setTimeout(dismissError, errorDurationMs);
+}
+
+closeError.addEventListener("click", dismissError);
+
+let journal = newJournal();
+let hasSavedJournal = false;
+let upgradingJournal = false;
+let dirty = false;
+let saveTimer = 0;
+let unreadJournal = false;
+let saveFailed = false;
+let storageProtection: "unchecked" | "checking" | "granted" | "denied" | "unavailable" = "unchecked";
+
+function updateSaveNote() {
+  const note = one("#save-note");
+  const text = unreadJournal || saveFailed ? "Practice is not being saved"
+    : storageProtection === "denied" ? "Progress is saved, but the browser may clear it. Export a backup to keep a copy."
+    : storageProtection === "unavailable" ? "Could not check or request storage protection. Export a backup to keep a copy."
+    : "Progress stays on this device";
+  if (note.textContent !== text) note.textContent = text;
+}
+
+async function checkStorageProtection() {
+  if (storageProtection !== "unchecked") return;
+  storageProtection = "checking";
+  try {
+    const storage = navigator.storage;
+    if (await storage?.persisted?.()) storageProtection = "granted";
+    else if (typeof storage?.persist !== "function") storageProtection = "unavailable";
+    else storageProtection = await storage.persist() ? "granted" : "denied";
+  } catch {
+    storageProtection = "unavailable";
+  }
+  if (storageProtection === "denied") {
+    reportError("The browser declined storage protection. Export a backup to guard against automatic clearing.");
+  } else if (storageProtection === "unavailable") {
+    reportError("Could not check or request storage protection. You can still save and export a backup.");
+  }
+  updateSaveNote();
 }
 
 function load() {
   try {
     const raw = localStorage.getItem(storageKey);
-    if (raw === null) return;
-    journal = parseJournal(raw);
-    totals = replay(journal);
-    if (raw !== JSON.stringify(journal)) save();
+    if (raw !== null) {
+      journal = parseJournal(raw);
+      hasSavedJournal = true;
+      dirty = raw !== encodeJournal(journal);
+    } else {
+      const deployed = localStorage.getItem(deployedStorageKey);
+      if (deployed === null) return;
+      journal = parseJournal(deployed);
+      upgradingJournal = dirty = true;
+    }
   } catch (error) {
     if (error instanceof SyntaxError) {
-      storageWarning("Your saved journal could not be read. You can practise without overwriting it.");
+      reportError("Your saved journal could not be read. You can practise without overwriting it.");
     } else if (error instanceof DOMException) {
-      storageWarning("Storage is unavailable. Practice will only last until you leave this page.");
+      reportError("Storage is unavailable. Practice will only last until you leave this page.");
     } else throw error;
+    unreadJournal = true;
+    updateSaveNote();
+    return;
   }
+  flushJournal();
 }
 
-function persist(value: Journal) {
-  localStorage.setItem(storageKey, JSON.stringify(value));
-}
-
-function save() {
-  if (!canSave) return;
+function writeJournal(value: Journal, failureMessage: string): number | undefined {
+  let removed: number;
   try {
-    persist(journal);
+    removed = persistJournal(value, json => localStorage.setItem(storageKey, json));
   } catch (error) {
     if (!(error instanceof DOMException)) throw error;
-    storageWarning("The browser could not save your practice. New progress will only last on this page.");
+    reportError(failureMessage);
+    return undefined;
   }
+  hasSavedJournal = true;
+  if (upgradingJournal) {
+    try {
+      localStorage.removeItem(deployedStorageKey);
+      upgradingJournal = false;
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+      reportError("Your progress was upgraded, but the browser could not remove the old copy.");
+    }
+  }
+  void checkStorageProtection();
+  return removed;
 }
 
-type View = "menu" | "options" | "session" | "agenda" | "summary";
+function flushJournal() {
+  clearTimeout(saveTimer);
+  if (!dirty || unreadJournal) return;
+  const removed = writeJournal(journal, "The browser could not save your practice. You can export a backup to keep it.");
+  saveFailed = removed === undefined;
+  if (!saveFailed) dirty = false;
+  if (removed) reportError(`Storage was full. Removed ${numberFormat.format(removed)} of the oldest cards to save your progress.`);
+  updateSaveNote();
+}
+
+function queueJournalSave() {
+  dirty = true;
+  clearTimeout(saveTimer);
+  if (document.hidden) flushJournal();
+  else saveTimer = window.setTimeout(flushJournal, saveDelayMs);
+}
+
+type View = "menu" | "options" | "session" | "agenda" | "progress" | "summary";
 let view: View = "menu";
 const dateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const fullDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "full" });
 const shortMonth = new Intl.DateTimeFormat("en-GB", { month: "short" });
 const numberFormat = new Intl.NumberFormat("en-GB");
+const scoreFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
+const secondsLabel = (ms: number) => `${scoreFormat.format(ms / 1000)}s`;
 const plural = (n: number, word: string) => `${numberFormat.format(n)} ${word}${n === 1 ? "" : "s"}`;
 
 function setupFullscreen() {
@@ -127,48 +215,141 @@ function dateHeader(now: Date) {
 function renderDesk(now = new Date()) {
   dateHeader(now);
   const today = dayKey(now);
-  one("#today-tried").textContent = numberFormat.format(totals.days[today]?.tried ?? 0);
-  one("#today-success").textContent = numberFormat.format(totals.days[today]?.successes ?? 0);
+  const days = replay(journal);
+  one("#today-tried").textContent = numberFormat.format(days.get(today)?.completed ?? 0);
+  one("#today-success").textContent = numberFormat.format(days.get(today)?.goals ?? 0);
   const week = one("#week");
   week.replaceChildren();
   const date = new Date(now);
   date.setDate(now.getDate() - (now.getDay() + 6) % 7);
   for (const letter of "MTWTFSS") {
     const key = dayKey(date);
-    const count = totals.days[key]?.tried ?? 0;
+    const stats = days.get(key);
     const day = node("div", undefined, "week-day");
     day.classList.toggle("current", key === today);
-    day.classList.toggle("done", count > 0);
-    day.title = `${fullDate.format(date)}: ${plural(count, "card")}`;
+    const dot = node("span", stats ? "✓" : "", "week-dot");
+    day.title = `${fullDate.format(date)}: ${plural(stats?.completed ?? 0, "card")}`;
+    day.append(dot, node("span", letter));
+    if (stats) {
+      const average = stats.totalScore / stats.completed;
+      dot.dataset.tone = scoreBand(average).key;
+      const label = secondsLabel(average);
+      day.append(node("span", label));
+      day.title += ` · Average score: ${label}`;
+    }
     day.setAttribute("role", "img");
     day.setAttribute("aria-label", day.title);
-    day.append(node("span", count ? "✓" : "", "week-dot"), node("span", letter));
     week.append(day);
     date.setDate(date.getDate() + 1);
   }
+}
+
+function chart(title: string, bins: { label: string; tone: string; count: number }[]) {
+  const figure = node("figure", undefined, "histogram");
+  const list = node("ul");
+  const max = Math.max(1, ...bins.map(bin => bin.count));
+  for (const { label, tone, count } of bins) {
+    const bar = node("span", undefined, "histogram-bar");
+    bar.dataset.tone = tone;
+    bar.style.height = `${100 * count / max}%`;
+    const track = node("span", undefined, "histogram-track");
+    track.setAttribute("aria-hidden", "true");
+    track.append(bar);
+    const item = node("li");
+    item.append(node("strong", numberFormat.format(count)), track, node("span", label));
+    list.append(item);
+  }
+  figure.append(node("figcaption", title), list);
+  return figure;
+}
+
+function practiceCharts(stats: PracticeStats) {
+  const charts = node("div", undefined, "practice-charts");
+  charts.append(
+    chart("Outcomes", chartOutcomes.map(tone => ({
+      tone, label: tone.charAt(0).toUpperCase() + tone.slice(1), count: stats.outcomes[tone],
+    }))),
+    chart("Score bands", scoreBands.map(({ key, label }) => ({ tone: key, label, count: stats.scores[key] }))),
+  );
+  return charts;
 }
 
 function renderAgenda() {
   const now = new Date();
   dateHeader(now);
   const today = dayKey(now);
-  const days = new Set([today, ...Object.keys(totals.days)]);
+  const days = replay(journal);
+  const dates = new Set([today, ...days.keys()]);
   const list = one("#agenda-list");
   list.replaceChildren();
-  for (const key of [...days].sort().reverse()) {
+  for (const key of [...dates].sort().reverse()) {
     const date = new Date(`${key}T12:00:00`);
-    const count = totals.days[key];
+    const stats = days.get(key);
     const row = node("li", undefined, "panel agenda-row");
     const stamp = node("div", undefined, "day-stamp");
     stamp.setAttribute("aria-hidden", "true");
     stamp.append(node("strong", String(date.getDate())), shortMonth.format(date));
     const body = node("div");
     body.append(node("b", `${key === today ? "Today · " : ""}${fullDate.format(date)}`),
-      node("p", count ? `${plural(count.tried, "card")} practised · ${plural(count.successes, "goal")} met`
-        : "No cards yet. Your practice will appear here."));
-    row.append(stamp, body);
+      node("p", stats ? `${plural(stats.completed, "card")} practised · ${plural(stats.goals, "goal")} met`
+        : "No cards yet."));
+    row.append(stamp, body, practiceCharts(stats ?? summarise([])));
     list.append(row);
   }
+}
+
+function renderProgress(now = new Date()) {
+  dateHeader(now);
+  const scores = factScores(journal.history, now.getTime());
+  const body = one<HTMLTableSectionElement>("#facts-body");
+  body.replaceChildren();
+  for (const table of tables) {
+    const row = body.insertRow();
+    const heading = node("th", String(table));
+    heading.scope = "row";
+    row.append(heading);
+    for (const factor of tables) {
+      const score = scoreForFact(scores, { table, factor });
+      const tile = node("span", undefined, "fact-tile");
+      const mark = node("span", "–");
+      mark.setAttribute("aria-hidden", "true");
+      let description = "No recent practice";
+      tile.dataset.tone = "none";
+      if (score !== undefined) {
+        const band = scoreBand(score);
+        tile.dataset.tone = band.key;
+        mark.textContent = String(scoreBands.indexOf(band) + 1);
+        description = `${secondsLabel(score)} · ${band.label}`;
+      }
+      const cell = row.insertCell();
+      cell.title = `${table} × ${factor}: ${description}`;
+      tile.append(mark, node("span", cell.title, "sr-only"));
+      cell.append(tile);
+    }
+  }
+}
+
+function setupProgress() {
+  const headings = one("#fact-factors");
+  for (const factor of tables) {
+    const heading = node("th", String(factor));
+    heading.scope = "col";
+    headings.append(heading);
+  }
+  const legend = one("#score-legend");
+  for (const [index, { key, label }] of scoreBands.entries()) {
+    const item = node("li", undefined, "legend-item");
+    const mark = node("span", String(index + 1), "legend-swatch");
+    mark.dataset.tone = key;
+    item.append(mark, ` ${label}`);
+    legend.append(item);
+  }
+  const item = node("li", undefined, "legend-item");
+  const mark = node("span", "–", "legend-swatch");
+  mark.dataset.tone = "none";
+  mark.setAttribute("aria-hidden", "true");
+  item.append(mark, " No recent practice");
+  legend.append(item);
 }
 
 function setupBackups() {
@@ -191,7 +372,7 @@ function setupBackups() {
   }
   function prepareDownload() {
     releaseDownload();
-    const blob = new Blob([JSON.stringify(journal, null, 2), "\n"], { type: "application/json" });
+    const blob = new Blob([encodeJournal(journal), "\n"], { type: "application/json" });
     download.href = URL.createObjectURL(blob);
     download.download = `table-club-${dayKey(new Date())}.json`;
   }
@@ -199,8 +380,13 @@ function setupBackups() {
     reset();
     prepareDownload();
     dialog.showModal();
+    dialog.append(errorBubble);
   });
-  dialog.addEventListener("close", releaseDownload);
+  dialog.addEventListener("close", () => {
+    if (dialog.open) return;
+    document.body.append(errorBubble);
+    releaseDownload();
+  });
   one("#close-backups").addEventListener("click", () => dialog.close());
   picker.addEventListener("change", async () => {
     const file = picker.files?.[0];
@@ -216,9 +402,8 @@ function setupBackups() {
       const text = await file.text();
       if (!dialog.open || picker.files?.[0] !== file) return;
       pending = parseJournal(text);
-      const days = Object.values(replay(pending).days);
-      const tried = days.reduce((sum, day) => sum + day.tried, 0);
-      status.textContent = `Backup: ${plural(tried, "card")} practised across ${plural(days.length, "day")}. Ready to replace your progress.`;
+      const days = new Set(pending.history.map(answer => dayKey(new Date(answer.timestamp))));
+      status.textContent = `Backup: ${plural(pending.history.length, "card")} practised across ${plural(days.size, "day")}. Ready to replace your progress.`;
       restore.disabled = false;
     } catch (error) {
       if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error;
@@ -229,33 +414,31 @@ function setupBackups() {
   });
   restore.addEventListener("click", () => {
     if (!pending) return;
-    try {
-      persist(pending);
-    } catch (error) {
-      if (!(error instanceof DOMException)) throw error;
-      status.textContent = "The browser could not save this backup. Your current progress has not changed.";
-      return;
-    }
+    const removed = writeJournal(pending, "The browser could not save this backup. Your current progress has not changed.");
+    if (removed === undefined) return;
     journal = pending;
-    totals = replay(journal);
-    canSave = true;
-    one("#storage-warning").hidden = true;
-    one("#save-note").textContent = "Progress stays on this device";
+    clearTimeout(saveTimer);
+    dirty = unreadJournal = saveFailed = false;
+    updateSaveNote();
     reset();
     prepareDownload();
     renderDesk();
-    status.textContent = "Your settings and practice history have been restored.";
+    status.textContent = removed
+      ? `Restored your settings and recent practice. Storage was full, so ${numberFormat.format(removed)} of the oldest cards could not be restored.`
+      : "Your settings and practice history have been restored.";
   });
 }
 
 function show(next: View) {
   view = next;
   one("#open-backups").hidden = next !== "menu";
+  touchDebug.hidden = !touchDownload.hasAttribute("href") || (next !== "menu" && next !== "summary");
   for (const section of document.querySelectorAll<HTMLElement>("[data-view]")) {
     section.hidden = section.dataset.view !== next;
   }
   if (next === "menu") renderDesk();
   if (next === "agenda") renderAgenda();
+  if (next === "progress") renderProgress();
   window.scrollTo(0, 0);
   one(`[data-view="${next}"] h1`).focus({ preventScroll: true });
 }
@@ -263,18 +446,25 @@ function show(next: View) {
 const form = one<HTMLFormElement>("#options-form");
 const begin = one<HTMLButtonElement>("#begin");
 const tableInputs: HTMLInputElement[] = [];
+const questionCount = one<HTMLSelectElement>('[name="count"]', form);
 
 function selectionHint() {
   const count = tableInputs.filter(input => input.checked).length;
+  const available = availableQuestions(count);
   begin.disabled = count === 0;
-  one("#selection-hint").textContent = count ? `${plural(count, "table")} selected` : "Pick at least one table to begin.";
+  one("#selection-hint").textContent = !count ? "Pick at least one table to begin."
+    : available < Number(questionCount.value) ? `Round shortened to ${plural(available, "question")}.`
+    : `${plural(count, "table")} selected`;
 }
 
 function openOptions(onlyTable?: number) {
   const settings = journal.options;
-  one<HTMLSelectElement>('[name="count"]', form).value = String(settings.count);
-  one<HTMLSelectElement>('[name="seconds"]', form).value = String(settings.seconds);
-  one<HTMLSelectElement>('[name="pauseSeconds"]', form).value = String(settings.pauseSeconds);
+  const defaults = newJournal().options;
+  for (const name of ["count", "seconds", "pauseSeconds"] as const) {
+    const select = one<HTMLSelectElement>(`[name="${name}"]`, form);
+    select.value = String(settings[name]);
+    if (select.selectedIndex === -1) select.value = String(defaults[name]);
+  }
   one<HTMLInputElement>('[name="advanceOnTimeout"]', form).checked = settings.advanceOnTimeout;
   one<HTMLInputElement>(`[name="mode"][value="${settings.mode}"]`, form).checked = true;
   for (const input of tableInputs) {
@@ -304,31 +494,49 @@ form.addEventListener("change", selectionHint);
 one("#start").addEventListener("click", () => openOptions());
 one("#again").addEventListener("click", () => openOptions());
 one("#open-agenda").addEventListener("click", () => show("agenda"));
+one("#open-progress").addEventListener("click", () => show("progress"));
 
 type Session = {
   options: Options;
-  pick: () => Card;
+  cards: readonly Card[];
   card: Card;
   started: number;
   startedAt: number;
-  tried: number;
-  successes: number;
+  answers: Answer[];
   locked: boolean;
   digits: string;
+  touch: ReturnType<typeof recordTouch>;
 };
 let session: Session | undefined;
-let frame = 0;
 let scheduled = 0;
 const skip = one<HTMLButtonElement>("#skip");
 const keypad = one("#keypad");
 const answer = one("#answer");
 const question = one("#question");
-const fill = one("#timer-fill");
+const timer = one("#timer");
+const timeLeft = one("#time-left");
 const hint = one("#card-hint");
+const resultLabels = { "enter-correct": "Correct", "auto-correct": "Correct", "enter-incorrect": "Incorrect",
+  timeout: "Out of time", skipped: "Skipped" };
 const flashcard = one(".flashcard");
+const touchDebug = one("#touch-debug");
+const touchDownload = one<HTMLAnchorElement>("#touch-download");
+const touchText = one("#touch-report");
+
+function clearTouchReport() {
+  if (touchDownload.hasAttribute("href")) URL.revokeObjectURL(touchDownload.href);
+  touchDownload.removeAttribute("href");
+  touchText.textContent = "";
+}
+
+function finishTouchReport(s: Session, end: "completed" | "exited") {
+  const report = s.touch.finish(end);
+  touchText.textContent = touchReportText(report);
+  touchDownload.href = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: "application/json" }));
+  touchDownload.download = `table-club-touch-${new Date().toISOString().replaceAll(":", "-")}.json`;
+}
 
 function stopTimers() {
-  cancelAnimationFrame(frame);
   clearTimeout(scheduled);
 }
 
@@ -341,61 +549,59 @@ function drawCard(s: Session) {
   for (const key of keypad.querySelectorAll("button")) key.disabled = false;
   enterKey.disabled = true;
   const seconds = s.options.seconds;
-  one("#question-number").textContent = `Card ${s.tried + 1} of ${s.options.count}`;
+  one("#question-number").textContent = `Card ${s.answers.length + 1} of ${s.cards.length}`;
   question.textContent = `${s.card.table} × ${s.card.factor} =`;
-  hint.textContent = seconds ? `${seconds}s · Press Enter${s.options.advanceOnTimeout ? " before time runs out." : " when ready."}`
-    : "Tap or type your answer, then press Enter.";
-  one("#timer").hidden = !seconds;
-  fill.style.transform = "scaleX(0)";
+  delete hint.dataset.result;
+  hint.textContent = !seconds ? "Tap or type your answer, then press Enter."
+    : s.options.advanceOnTimeout ? "" : "Press Enter to submit.";
+  timer.hidden = !seconds;
   question.focus({ preventScroll: true });
   s.started = performance.now();
   s.startedAt = Date.now();
   if (seconds) {
-    if (s.options.advanceOnTimeout) {
-      const expire = () => {
-        const remaining = s.started + seconds * 1000 - performance.now();
-        if (remaining > 0) scheduled = window.setTimeout(expire, Math.ceil(remaining));
-        else finishCard(s, "timeout");
-      };
-      scheduled = window.setTimeout(expire, seconds * 1000);
-    }
     const tick = () => {
-      const progress = Math.min(1, (performance.now() - s.started) / (seconds * 1000));
-      fill.style.transform = `scaleX(${progress})`;
-      if (progress < 1) frame = requestAnimationFrame(tick);
+      const remaining = seconds * 1000 - (performance.now() - s.started);
+      const wholeSeconds = Math.max(0, Math.ceil(remaining / 1000));
+      timeLeft.textContent = String(wholeSeconds);
+      if (wholeSeconds) scheduled = window.setTimeout(tick, Math.ceil(remaining - (wholeSeconds - 1) * 1000));
+      else if (s.options.advanceOnTimeout) finishCard(s, "expire");
     };
-    frame = requestAnimationFrame(tick);
+    tick();
   }
 }
 
 function advance(s: Session) {
-  if (s.tried === s.options.count) {
-    one("#result-tried").textContent = String(s.tried);
-    one("#result-success").textContent = String(s.successes);
+  const next = s.cards[s.answers.length];
+  if (!next) {
+    flushJournal();
+    const stats = summarise(s.answers);
+    one("#result-answered").textContent = numberFormat.format(stats.answered);
+    one("#result-correct").textContent = numberFormat.format(stats.outcomes.correct);
+    one("#result-charts").replaceChildren(practiceCharts(stats));
+    finishTouchReport(s, "completed");
     session = undefined;
     show("summary");
   } else {
-    s.card = s.pick();
+    s.card = next;
     drawCard(s);
   }
 }
 
-function finishCard(s: Session, outcome: Outcome) {
+function finishCard(s: Session, action: "submit" | "skip" | "expire") {
   if (s !== session || s.locked) return;
   s.locked = true;
   const elapsed = Math.floor(performance.now() - s.started);
   const limit = s.options.seconds * 1000;
-  if (s.options.advanceOnTimeout && limit && elapsed >= limit) outcome = "timeout";
-  const timestamp = outcome === "timeout" ? s.startedAt + limit : Date.now();
-  const result: Answer = { ...s.card, outcome, digits: s.digits, elapsedMs: outcome === "timeout" ? limit : elapsed,
-    timestamp, localDay: dayKey(new Date(timestamp)), timerSeconds: s.options.seconds };
+  const automatic = action === "expire" || (s.options.advanceOnTimeout && limit > 0 && elapsed >= limit);
+  const outcome = action === "skip" && !automatic ? "skipped" : submissionOutcome(s.card, s.digits, automatic);
+  const timestamp = automatic ? s.startedAt + limit : Date.now();
+  const result: Answer = { ...s.card, outcome, digits: outcome === "enter-incorrect" ? s.digits : "",
+    elapsedMs: automatic ? limit : elapsed, timestamp, timerSeconds: s.options.seconds };
   stopTimers();
-  s.tried++;
-  if (madeGoal(result)) s.successes++;
+  s.answers.push(result);
   journal.history.push(result);
-  tallyAnswer(totals, result);
-  save();
-  const wait = transition(s.options, outcome, s.tried === s.options.count);
+  queueJournalSave();
+  const wait = transition(s.options, outcome, s.answers.length === s.cards.length);
   if (!wait.seconds) {
     advance(s);
     return;
@@ -403,27 +609,36 @@ function finishCard(s: Session, outcome: Outcome) {
   flashcard.classList.add("paused");
   skip.disabled = true;
   for (const key of keypad.querySelectorAll("button")) key.disabled = true;
-  if (limit) fill.style.transform = `scaleX(${Math.min(1, elapsed / limit)})`;
+  if (limit) timeLeft.textContent = String(Math.max(0, Math.ceil((limit - elapsed) / 1000)));
   if (wait.reveal) answer.textContent = String(s.card.table * s.card.factor);
-  const feedback = wait.reveal ? "Here’s the correct answer." : outcome === "timeout" ? "Time’s up."
-    : outcome === "enter-incorrect" ? "Not quite." : "Correct!";
-  hint.textContent = `${feedback} Moving on in ${wait.seconds} seconds.`;
+  hint.dataset.result = madeGoal(result) ? "on-time" : outcome;
+  hint.textContent = resultLabels[outcome];
   scheduled = window.setTimeout(() => advance(s), wait.seconds * 1000);
 }
 
-function press(key: string) {
+function press(key: string, click?: MouseEvent) {
   const s = session;
   if (!s || s.locked) return;
   if (s.options.advanceOnTimeout && s.options.seconds && performance.now() - s.started >= s.options.seconds * 1000) {
-    finishCard(s, "timeout");
+    s.touch.activation(click, "past deadline");
+    finishCard(s, "expire");
     return;
   }
   if (key === "enter") {
-    if (s.digits) finishCard(s, s.digits === String(s.card.table * s.card.factor) ? "enter-correct" : "enter-incorrect");
+    if (s.digits) {
+      s.touch.activation(click, "accepted");
+      finishCard(s, "submit");
+    }
     return;
   } else if (key === "back") s.digits = s.digits.slice(0, -1);
-  else if (/^\d$/.test(key) && s.digits.length < 3) s.digits += key;
-  else return;
+  else if (/^\d$/.test(key)) {
+    if (s.digits.length === 3) {
+      s.touch.activation(click, "answer already has three digits");
+      return;
+    }
+    s.digits += key;
+  } else return;
+  s.touch.activation(click, "accepted");
   answer.textContent = s.digits;
   enterKey.disabled = !s.digits;
 }
@@ -436,13 +651,14 @@ for (const key of [..."123456789", "back", "0", "enter"]) {
     button.setAttribute("aria-label", "Backspace");
     button.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg>';
   }
-  button.addEventListener("click", () => press(key));
+  button.addEventListener("click", event => press(key, event));
   keypad.append(button);
 }
 const enterKey = one<HTMLButtonElement>('[data-key="enter"]', keypad);
 document.addEventListener("keydown", event => {
   if (view !== "session" || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-  if (event.key === "Enter" && event.target instanceof Element && event.target.closest(".session-nav button")) return;
+  if (event.key === "Enter" && event.target instanceof Element &&
+      (event.target === closeError || event.target.closest(".session-nav button"))) return;
   const key = event.key === "Enter" ? "enter" : ["Backspace", "Delete"].includes(event.key) ? "back" : event.key;
   if (key === "enter" || key === "back" || /^\d$/.test(key)) {
     event.preventDefault();
@@ -452,11 +668,15 @@ document.addEventListener("keydown", event => {
 document.addEventListener("contextmenu", event => event.preventDefault());
 document.addEventListener("dragstart", event => event.preventDefault());
 skip.addEventListener("click", () => {
-  if (session) finishCard(session, "skipped");
+  if (session) finishCard(session, "skip");
 });
 for (const button of document.querySelectorAll("[data-home]")) {
   button.addEventListener("click", () => {
     stopTimers();
+    if (session) {
+      flushJournal();
+      finishTouchReport(session, "exited");
+    }
     session = undefined;
     show("menu");
   });
@@ -471,11 +691,23 @@ form.addEventListener("submit", event => {
     one("#selection-hint").textContent = "Choose a question count, timer, practice style and at least one table.";
     return;
   }
-  journal.options = options;
-  save();
-  const pick = makePicker(options, totals);
-  session = { options, pick, card: pick(), started: 0, startedAt: 0, tried: 0, successes: 0, digits: "", locked: false };
+  const previous = journal.options;
+  if (!hasSavedJournal || options.count !== previous.count || options.seconds !== previous.seconds ||
+      options.pauseSeconds !== previous.pauseSeconds || options.advanceOnTimeout !== previous.advanceOnTimeout ||
+      options.mode !== previous.mode || options.tables.length !== previous.tables.length ||
+      options.tables.some((table, i) => table !== previous.tables[i])) {
+    journal.options = options;
+    dirty = true;
+  }
+  flushJournal();
+  const cards = makeDeck(options, journal.history);
+  const card = cards[0];
+  if (!card) throw new Error("Cannot practise without a times table.");
+  clearTouchReport();
   show("session");
+  const next: Session = { options, cards, card, started: 0, startedAt: 0, answers: [], digits: "", locked: false,
+    touch: recordTouch(() => ({ card: Math.min(cards.length, next.answers.length + (next.locked ? 0 : 1)), locked: next.locked })) };
+  session = next;
   drawCard(session);
 });
 
@@ -483,9 +715,15 @@ load();
 renderDesk();
 setupFullscreen();
 setupBackups();
+setupProgress();
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return;
+  if (document.hidden) {
+    flushJournal();
+    return;
+  }
   if (view === "menu") renderDesk();
   else if (view === "agenda") renderAgenda();
+  else if (view === "progress") renderProgress();
   else dateHeader(new Date());
 });
+window.addEventListener("pagehide", flushJournal);
