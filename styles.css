@@ -11,12 +11,12 @@
   color: var(--ink);
   background: var(--paper);
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 [hidden], .sprite { display: none !important; }
 body { margin: 0; min-height: 100vh; background-image: radial-gradient(#dacfc178 .8px, transparent .9px); background-size: 15px 15px; }
 button, select, input { font: inherit; }
 button { cursor: pointer; color: inherit; }
-button, select, .style-choices label, .table-option span { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button, select, input, a, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button { border: 0; background: none; }
 button:focus-visible, select:focus-visible, input:focus-visible, .table-option input:focus-visible + span {
   outline: 3px solid #5b38ad; outline-offset: 4px;
@@ -114,6 +114,8 @@ footer span { gap: 7px; }
 .settings { padding: clamp(18px, 3vw, 32px); }
 .field-pair, .style-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .field-pair label, legend { font-weight: 700; }
+.timeout-option label { display: flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
+.timeout-option input { accent-color: var(--purple); }
 select { display: block; width: 100%; margin-top: 7px; padding: 10px 12px; border: 1.5px solid #bcb6ba; border-radius: 9px; background: #fffdf9; color: inherit; }
 fieldset { margin: 23px 0 0; padding: 0; border: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 7px; }
@@ -145,8 +147,9 @@ main:has(.session:not([hidden])) { padding-block: clamp(10px, 3vh, 28px); }
 .keypad button { font: bold 1.6rem/1 var(--round); border: 1.5px solid #c9c1ba; border-radius: 12px; background: var(--white); box-shadow: 0 2px 0 #c9c1ba; }
 .keypad button:hover:enabled { background: #f4ecfc; }
 .keypad button:active:enabled { background: #e6d8f6; transform: translateY(2px); box-shadow: none; }
-.keypad button[data-key="0"] { grid-column: 2; }
 .keypad button[data-key="back"] { background: #ece5f1; }
+.keypad button[data-key="enter"] { background: #ddd2ee; color: #473173; font-size: 1.2rem; }
+.flashcard.paused, .flashcard.paused + .keypad { filter: grayscale(1); }
 .icon-button { justify-content: center; width: 44px; height: 44px; background: var(--white); border: 1px solid var(--line); border-radius: 50%; }
 .icon-button:hover { background: #f3ebfa; }
 .agenda-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }

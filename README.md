@@ -2,20 +2,20 @@
 
 **[Open the practice desk](https://nwilson.github.io/times-tables/)**
 
-Table Club is a times tables flashcard game for phones, tablets and desktops. A correct answer turns the card automatically. There's no submit button, and the optional timer never cuts a question short.
+Table Club is a times tables flashcard game for phones, tablets and desktops. Type your answer and press **Enter** when you're ready. You can practise at your own pace or set a timer.
 
 ## Try a round
 
 1. Pick a tile from **The table shelf** to practise one table, or choose **Start a session** to mix tables from 2 to 12.
 2. Choose 5, 10 or 20 cards. **Uniform** shuffles the deck; **Spaced repetition** shows tricky cards more often. For a relaxed first round, try five cards with no timer.
-3. Tap the number pad or type your answer. Use **Backspace** to change a digit, or **Skip** to see the answer for five seconds. With a timer, a late answer still counts as practice, just not as a goal met.
+3. Use **Backspace** to edit, **Enter** to submit, or **Skip** to see the answer for five seconds. Choose no pause, three seconds or six seconds between questions. A wrong submission normally shows the correct answer for five seconds instead. **Advance on timeout** ends timed questions at the deadline and turns off wrong-answer reveals, but never changes Skip.
 4. Open **Agenda** on the desk to see how much practice you've done each day. You can leave a session early without losing the cards you've finished.
 
 The desk has an **Enter fullscreen** / **Exit fullscreen** button on browsers that support it. If fullscreen needs a tap first or isn't available, you can still play.
 
 ## Where progress goes
 
-No account is needed. Settings and practice totals stay in this browser's local storage; Table Club doesn't send answers to a server. Clearing site data erases progress unless you've kept a backup.
+No account is needed. This browser keeps your settings and a log of each finished question, including what was entered, the outcome, when it happened and how long it took. Table Club doesn't send answers to a server. Older journals and backups that contain only totals keep their settings but start with an empty practice history. Clearing site data erases progress unless you've kept a backup.
 
 To keep a copy or move to another device, open **Backups** beside the lock at the foot of the desk and choose **Export JSON**. On the other device, open **Backups**, choose the file, check its summary, then select **Replace progress**. This replaces the existing settings and history rather than merging them. Closing the window before confirming changes nothing.
 

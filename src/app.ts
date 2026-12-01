@@ -1,5 +1,5 @@
-import { dayKey, madeGoal, makePicker, newJournal, parseJournal, record, tables, validOptions } from "./core.js";
-import type { Card, Journal, Options } from "./core.js";
+import { dayKey, madeGoal, makePicker, newJournal, parseJournal, replay, tables, tallyAnswer, transition, validOptions } from "./core.js";
+import type { Answer, Card, Journal, Options, Outcome } from "./core.js";
 
 function one<E extends Element = HTMLElement>(selector: string, root: ParentNode = document): E {
   const element = root.querySelector<E>(selector);
@@ -16,6 +16,7 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, clas
 
 const storageKey = "table-club.journal.v1";
 let journal = newJournal();
+let totals = replay(journal);
 let canSave = true;
 
 function storageWarning(message: string) {
@@ -31,6 +32,8 @@ function load() {
     const raw = localStorage.getItem(storageKey);
     if (raw === null) return;
     journal = parseJournal(raw);
+    totals = replay(journal);
+    if (raw !== JSON.stringify(journal)) save();
   } catch (error) {
     if (error instanceof SyntaxError) {
       storageWarning("Your saved journal could not be read. You can practise without overwriting it.");
@@ -124,15 +127,15 @@ function dateHeader(now: Date) {
 function renderDesk(now = new Date()) {
   dateHeader(now);
   const today = dayKey(now);
-  one("#today-tried").textContent = numberFormat.format(journal.days[today]?.tried ?? 0);
-  one("#today-success").textContent = numberFormat.format(journal.days[today]?.successes ?? 0);
+  one("#today-tried").textContent = numberFormat.format(totals.days[today]?.tried ?? 0);
+  one("#today-success").textContent = numberFormat.format(totals.days[today]?.successes ?? 0);
   const week = one("#week");
   week.replaceChildren();
   const date = new Date(now);
   date.setDate(now.getDate() - (now.getDay() + 6) % 7);
   for (const letter of "MTWTFSS") {
     const key = dayKey(date);
-    const count = journal.days[key]?.tried ?? 0;
+    const count = totals.days[key]?.tried ?? 0;
     const day = node("div", undefined, "week-day");
     day.classList.toggle("current", key === today);
     day.classList.toggle("done", count > 0);
@@ -149,12 +152,12 @@ function renderAgenda() {
   const now = new Date();
   dateHeader(now);
   const today = dayKey(now);
-  const days = new Set([today, ...Object.keys(journal.days)]);
+  const days = new Set([today, ...Object.keys(totals.days)]);
   const list = one("#agenda-list");
   list.replaceChildren();
   for (const key of [...days].sort().reverse()) {
     const date = new Date(`${key}T12:00:00`);
-    const count = journal.days[key];
+    const count = totals.days[key];
     const row = node("li", undefined, "panel agenda-row");
     const stamp = node("div", undefined, "day-stamp");
     stamp.setAttribute("aria-hidden", "true");
@@ -213,7 +216,7 @@ function setupBackups() {
       const text = await file.text();
       if (!dialog.open || picker.files?.[0] !== file) return;
       pending = parseJournal(text);
-      const days = Object.values(pending.days);
+      const days = Object.values(replay(pending).days);
       const tried = days.reduce((sum, day) => sum + day.tried, 0);
       status.textContent = `Backup: ${plural(tried, "card")} practised across ${plural(days.length, "day")}. Ready to replace your progress.`;
       restore.disabled = false;
@@ -234,6 +237,7 @@ function setupBackups() {
       return;
     }
     journal = pending;
+    totals = replay(journal);
     canSave = true;
     one("#storage-warning").hidden = true;
     one("#save-note").textContent = "Progress stays on this device";
@@ -270,6 +274,8 @@ function openOptions(onlyTable?: number) {
   const settings = journal.options;
   one<HTMLSelectElement>('[name="count"]', form).value = String(settings.count);
   one<HTMLSelectElement>('[name="seconds"]', form).value = String(settings.seconds);
+  one<HTMLSelectElement>('[name="pauseSeconds"]', form).value = String(settings.pauseSeconds);
+  one<HTMLInputElement>('[name="advanceOnTimeout"]', form).checked = settings.advanceOnTimeout;
   one<HTMLInputElement>(`[name="mode"][value="${settings.mode}"]`, form).checked = true;
   for (const input of tableInputs) {
     input.checked = onlyTable === undefined ? settings.tables.includes(Number(input.value)) : Number(input.value) === onlyTable;
@@ -304,41 +310,55 @@ type Session = {
   pick: () => Card;
   card: Card;
   started: number;
+  startedAt: number;
   tried: number;
   successes: number;
-  revealing: boolean;
+  locked: boolean;
   digits: string;
 };
 let session: Session | undefined;
 let frame = 0;
-let revealTimeout = 0;
+let scheduled = 0;
 const skip = one<HTMLButtonElement>("#skip");
 const keypad = one("#keypad");
 const answer = one("#answer");
 const question = one("#question");
 const fill = one("#timer-fill");
 const hint = one("#card-hint");
+const flashcard = one(".flashcard");
 
 function stopTimers() {
   cancelAnimationFrame(frame);
-  clearTimeout(revealTimeout);
+  clearTimeout(scheduled);
 }
 
 function drawCard(s: Session) {
   s.digits = "";
-  s.revealing = false;
+  s.locked = false;
+  flashcard.classList.remove("paused");
   answer.textContent = "";
   skip.disabled = false;
   for (const key of keypad.querySelectorAll("button")) key.disabled = false;
+  enterKey.disabled = true;
   const seconds = s.options.seconds;
   one("#question-number").textContent = `Card ${s.tried + 1} of ${s.options.count}`;
   question.textContent = `${s.card.table} × ${s.card.factor} =`;
-  hint.textContent = seconds ? `${seconds}-second goal · Keep trying when the bar fills.` : "Tap or type your answer.";
+  hint.textContent = seconds ? `${seconds}s · Press Enter${s.options.advanceOnTimeout ? " before time runs out." : " when ready."}`
+    : "Tap or type your answer, then press Enter.";
   one("#timer").hidden = !seconds;
   fill.style.transform = "scaleX(0)";
   question.focus({ preventScroll: true });
   s.started = performance.now();
+  s.startedAt = Date.now();
   if (seconds) {
+    if (s.options.advanceOnTimeout) {
+      const expire = () => {
+        const remaining = s.started + seconds * 1000 - performance.now();
+        if (remaining > 0) scheduled = window.setTimeout(expire, Math.ceil(remaining));
+        else finishCard(s, "timeout");
+      };
+      scheduled = window.setTimeout(expire, seconds * 1000);
+    }
     const tick = () => {
       const progress = Math.min(1, (performance.now() - s.started) / (seconds * 1000));
       fill.style.transform = `scaleX(${progress})`;
@@ -360,37 +380,56 @@ function advance(s: Session) {
   }
 }
 
-function finishCard(s: Session, skipped: boolean) {
-  const success = madeGoal(s.options.seconds, performance.now() - s.started, skipped);
+function finishCard(s: Session, outcome: Outcome) {
+  if (s !== session || s.locked) return;
+  s.locked = true;
+  const elapsed = Math.floor(performance.now() - s.started);
+  const limit = s.options.seconds * 1000;
+  if (s.options.advanceOnTimeout && limit && elapsed >= limit) outcome = "timeout";
+  const timestamp = outcome === "timeout" ? s.startedAt + limit : Date.now();
+  const result: Answer = { ...s.card, outcome, digits: s.digits, elapsedMs: outcome === "timeout" ? limit : elapsed,
+    timestamp, localDay: dayKey(new Date(timestamp)), timerSeconds: s.options.seconds };
   stopTimers();
   s.tried++;
-  if (success) s.successes++;
-  record(journal, s.card, success, new Date());
+  if (madeGoal(result)) s.successes++;
+  journal.history.push(result);
+  tallyAnswer(totals, result);
   save();
-  if (!skipped) {
+  const wait = transition(s.options, outcome, s.tried === s.options.count);
+  if (!wait.seconds) {
     advance(s);
     return;
   }
-  s.revealing = true;
+  flashcard.classList.add("paused");
   skip.disabled = true;
   for (const key of keypad.querySelectorAll("button")) key.disabled = true;
-  answer.textContent = String(s.card.table * s.card.factor);
-  hint.textContent = "Take a look at the answer. Moving on in 5 seconds.";
-  revealTimeout = window.setTimeout(() => advance(s), 5000);
+  if (limit) fill.style.transform = `scaleX(${Math.min(1, elapsed / limit)})`;
+  if (wait.reveal) answer.textContent = String(s.card.table * s.card.factor);
+  const feedback = wait.reveal ? "Here’s the correct answer." : outcome === "timeout" ? "Time’s up."
+    : outcome === "enter-incorrect" ? "Not quite." : "Correct!";
+  hint.textContent = `${feedback} Moving on in ${wait.seconds} seconds.`;
+  scheduled = window.setTimeout(() => advance(s), wait.seconds * 1000);
 }
 
 function press(key: string) {
   const s = session;
-  if (!s || s.revealing) return;
-  if (key === "back") s.digits = s.digits.slice(0, -1);
+  if (!s || s.locked) return;
+  if (s.options.advanceOnTimeout && s.options.seconds && performance.now() - s.started >= s.options.seconds * 1000) {
+    finishCard(s, "timeout");
+    return;
+  }
+  if (key === "enter") {
+    if (s.digits) finishCard(s, s.digits === String(s.card.table * s.card.factor) ? "enter-correct" : "enter-incorrect");
+    return;
+  } else if (key === "back") s.digits = s.digits.slice(0, -1);
   else if (/^\d$/.test(key) && s.digits.length < 3) s.digits += key;
   else return;
   answer.textContent = s.digits;
-  if (s.digits === String(s.card.table * s.card.factor)) finishCard(s, false);
+  enterKey.disabled = !s.digits;
 }
 
-for (const key of [..."1234567890", "back"]) {
-  const button = node("button", key);
+for (const key of [..."123456789", "back", "0", "enter"]) {
+  const button = node("button", key === "enter" ? "Enter" : key);
   button.type = "button";
   button.dataset.key = key;
   if (key === "back") {
@@ -400,15 +439,20 @@ for (const key of [..."1234567890", "back"]) {
   button.addEventListener("click", () => press(key));
   keypad.append(button);
 }
+const enterKey = one<HTMLButtonElement>('[data-key="enter"]', keypad);
 document.addEventListener("keydown", event => {
   if (view !== "session" || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-  if (event.key === "Backspace" || /^\d$/.test(event.key)) {
+  if (event.key === "Enter" && event.target instanceof Element && event.target.closest(".session-nav button")) return;
+  const key = event.key === "Enter" ? "enter" : ["Backspace", "Delete"].includes(event.key) ? "back" : event.key;
+  if (key === "enter" || key === "back" || /^\d$/.test(key)) {
     event.preventDefault();
-    if (!event.repeat) press(event.key === "Backspace" ? "back" : event.key);
+    if (!event.repeat) press(key);
   }
 });
+document.addEventListener("contextmenu", event => event.preventDefault());
+document.addEventListener("dragstart", event => event.preventDefault());
 skip.addEventListener("click", () => {
-  if (session && !session.revealing) finishCard(session, true);
+  if (session) finishCard(session, "skipped");
 });
 for (const button of document.querySelectorAll("[data-home]")) {
   button.addEventListener("click", () => {
@@ -421,6 +465,7 @@ form.addEventListener("submit", event => {
   event.preventDefault();
   const fields = new FormData(form);
   const options = { count: Number(fields.get("count")), seconds: Number(fields.get("seconds")),
+    pauseSeconds: Number(fields.get("pauseSeconds")), advanceOnTimeout: fields.has("advanceOnTimeout"),
     mode: fields.get("mode"), tables: fields.getAll("tables").map(Number) };
   if (!validOptions(options)) {
     one("#selection-hint").textContent = "Choose a question count, timer, practice style and at least one table.";
@@ -428,8 +473,8 @@ form.addEventListener("submit", event => {
   }
   journal.options = options;
   save();
-  const pick = makePicker(options, journal);
-  session = { options, pick, card: pick(), started: 0, tried: 0, successes: 0, digits: "", revealing: false };
+  const pick = makePicker(options, totals);
+  session = { options, pick, card: pick(), started: 0, startedAt: 0, tried: 0, successes: 0, digits: "", locked: false };
   show("session");
   drawCard(session);
 });

@@ -76,6 +76,11 @@
         <div class="field-pair">
           <label>Number of questions<select name="count"><option value="5">5 questions</option><option value="10">10 questions</option><option value="20">20 questions</option></select></label>
           <label>Timer per question<select name="seconds"><option value="0">No timer</option><option value="6">6 seconds</option><option value="12">12 seconds</option></select></label>
+          <label>Pause between questions<select name="pauseSeconds"><option value="0">No pause</option><option value="3">3 seconds</option><option value="6">6 seconds</option></select></label>
+          <div class="timeout-option">
+            <label><input type="checkbox" name="advanceOnTimeout" aria-describedby="timeout-help"> Advance on timeout</label>
+            <p class="field-note" id="timeout-help">Finish timed cards when the bar fills. Also hide the answer after an incorrect Enter.</p>
+          </div>
         </div>
         <fieldset><legend>Practice style</legend>
           <div class="style-choices">

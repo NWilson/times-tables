@@ -16,25 +16,26 @@ Use British English (`en-GB`) for the page language, interface and documentation
 
 ## Session setup
 
-- Choose **5, 10 or 20** questions, a **6-second, 12-second or no timer** goal, and **uniform** or **spaced repetition** practice.
+- Choose **5, 10 or 20** questions, a **6-second, 12-second or no timer** goal, a **0-, 3- or 6-second pause** between questions, and **uniform** or **spaced repetition** practice. **Advance on timeout** is an independent checkbox.
 - Select any combination of the **2 through 12** times tables. At least one must be checked to begin. Each selected table is the first factor; its partner ranges from **1 through 12**.
-- First visit: 10 questions, no timer, spaced practice, tables 2, 5 and 10. Starting a session saves the chosen settings for next time. Returning to the desk without starting does not change them.
+- First visit: 10 questions, no timer, no pause, advance on timeout off, spaced practice, tables 2, 5 and 10. Starting a session saves the chosen settings for next time. Returning to the desk without starting does not change them.
 
 ## Flashcards
 
-- Show one multiplication, an answer box and a large on-screen number pad. Keyboard digits and Backspace work too. There is no Enter or Clear button.
-- Advance immediately when the digits match the answer. Wrong digits stay in the box until edited; there is no penalty for correcting them. Answers need at most three digits.
-- For a timed card, a bar fills along the bottom of the flashcard. Reaching the deadline does **not** disable input, reveal the answer or advance. A correct answer before the deadline meets the goal; an untimed correct answer always meets it.
-- **Skip** records the card without a goal, shows its answer and locks the keypad for five seconds, then advances. **Exit to desk** works during the reveal, too.
-- Count each correct answer or skip immediately, exactly once. Exiting retains finished cards but does not count an unfinished card. After the last card, show a simple session recap with options to practise again or return to the desk.
+- Typing edits the answer, even when the digits already match. **Enter** submits up to three digits and finishes the card, correct or incorrect. Empty Enter does nothing. The bottom row is **Backspace · 0 · Enter**. Keyboard digits, Backspace/Delete and Enter also work. Focus moves to the new question, not a keypad button.
+- For a timed card, a bar fills along the bottom. By default, you can still submit after time runs out. A correct **submission** strictly before the deadline meets the goal; an untimed correct submission always meets it. With **Advance on timeout** ticked, the deadline finishes the question as a timeout, even if the correct digits were typed but not submitted.
+- **Skip** always reveals the correct answer for **five seconds**, regardless of the timer or pause setting. An incorrect Enter uses that same five-second reveal unless **Advance on timeout** is ticked; in that mode an incorrect Enter or automatic timeout never reveals the answer. With no timer there is no deadline, but the checkbox still controls error reveals.
+- A reveal replaces the between-question pause; the two waits never stack. Otherwise apply the selected pause only if another question follows. During a pause or reveal the question and controls are greyed out, the timer stops and answer input and Skip are locked. **Exit to desk** remains available. The final reveal, if any, finishes before the recap.
+- Record each completed question exactly once, before waiting. Exiting retains finished cards but does not count an unfinished card. Page text, including controls, is not selectable; suppress context menus, dragging and touch callouts without blocking ordinary taps or scrolling.
 - On phones, the question and entire keypad fit together without scrolling during practice. The keypad sits below the card in portrait and beside it on short landscape screens. Table tiles and navigation controls have tap targets of at least 44 × 44 CSS pixels.
 
 ## Journal and selection
 
-- The journal uses browser `localStorage` on this device and origin. It stores settings and aggregate tried/successful counts per ordered multiplication and per local calendar date, not names or individual keystrokes. Clearing site data clears progress. If storage is unavailable or unreadable, explain the issue and allow practice in memory without overwriting an unreadable journal.
-- **Backups** is tucked beside the lock in the desk footer. Export downloads the current versioned journal as JSON, including settings, per-card scores and daily totals. Restore reads the file locally, validates it and previews its practice count. Only **Replace progress** overwrites the journal; cancelling, choosing an invalid file or failing to save leaves current progress intact.
+- The version 2 JSON journal stores settings and an ordered `history` array in this browser's `localStorage`. Each finished question appends its two factors (`table`, `factor`), final input (`digits`, possibly empty on skip/timeout), `outcome` (`skipped`, `enter-correct`, `enter-incorrect` or `timeout`), `elapsedMs` from question display to completion, and `timestamp` in Unix epoch **milliseconds**. `timerSeconds` and the original `localDay` let replay reproduce goals and agenda dates after a change of settings or time zone. An automatic timeout is dated at its deadline. Pauses and reveals do not add to answer time.
+- Derive the agenda and per-card statistics solely by replaying the log. On load or restore, keep valid version 1 settings, ignore old aggregate fields and start with an empty log. For version 2, retain the recorded answers but discard any legacy totals. Update local storage on load so discarded totals do not reappear in backups.
+- **Backups** is tucked beside the lock in the desk footer. Export downloads the journal including the full recorded history. Restore reads the file locally, validates it and previews its practice count. Only **Replace progress** overwrites the journal; cancelling, choosing an invalid file or failing to save leaves current progress intact. Clearing site data removes saved progress. If storage is unavailable or full, show a warning and keep the in-memory journal available for export.
 - **Uniform:** draw without replacement until the selected deck is exhausted, then reshuffle.
-- **Spaced repetition:** draw with a higher weight for cards with a higher historical miss rate. One imagined success and miss smooth small samples; a positive base weight keeps mastered cards in rotation. Skips and late answers count as misses. Neither practice style repeats the immediately preceding card.
+- **Spaced repetition:** draw with a higher weight for cards with a higher historical miss rate. One imagined success and miss smooth small samples; a positive base weight keeps mastered cards in rotation. Skips, incorrect submissions, automatic timeouts and late correct answers all count as misses. Neither practice style repeats the immediately preceding card.
 
 ## Run, test and deploy
 
