@@ -139,7 +139,8 @@ export function analyseTouch(events: readonly TouchSample[]) {
       .map(c => c.last.hit ?? c.last.target);
     const input = pointer?.first.pointerType || (touch ? "touch" : click?.pointerType) || "unknown/non-pointing";
     const signals = [touch && "touch", pointer && "pointer", click && "click"].filter(Boolean).join(" + ") || "context menu only";
-    const outcome = click?.accepted ? "key activated" : click ? isKey(click.target) ? "key clicked but not activated"
+    const activated = pointer?.last.accepted || click?.accepted;
+    const outcome = activated ? "key activated" : click ? isKey(click.target) ? "key clicked but not activated"
       : "click outside keypad keys" : "no click";
     const flags: string[] = [];
     if (startTarget === "keypad gap") flags.push("started in keypad gap");
@@ -155,10 +156,13 @@ export function analyseTouch(events: readonly TouchSample[]) {
     if (isKey(startTarget) && releaseTargets.some(target => target !== startTarget)) flags.push("released off starting key");
     if (isKey(startTarget) && click && click.target !== startTarget) flags.push("click targeted elsewhere");
     if (click && isKey(click.target) && !isKey(startTarget) && contacts.length) flags.push("browser targeted a nearby key");
-    if (click?.ignored) flags.push(click.ignored);
+    const ignored = pointer?.last.ignored ?? click?.ignored;
+    if (ignored) flags.push(ignored);
     if (contacts.some(c => c.first.type !== "pointerdown" && c.first.type !== "touchstart")) flags.push("no contact start observed");
     if (contacts.some(c => !c.ended)) flags.push("no release or cancellation observed");
-    if (!click && isKey(startTarget) && releaseTargets.includes(startTarget) && !flags.length) flags.push("released on key with no click");
+    if (!activated && !click && isKey(startTarget) && releaseTargets.includes(startTarget) && !flags.length) {
+      flags.push("released on key with no click");
+    }
     return {
       indices, card: first.card, startMs: first.ms, durationMs: last.ms - first.ms, startTarget, input, signals, outcome, flags,
       clickTarget: click?.target,
@@ -213,7 +217,7 @@ export function recordTouch(readState: () => { card: number; locked: boolean }) 
   const started = performance.now();
   const environment = { userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints, viewport: viewport() };
   const events: TouchSample[] = [];
-  const capturedClicks = new WeakMap<Event, TouchSample>();
+  const activationSamples = new WeakMap<Event, TouchSample>();
   let dropped = 0;
   const listen = { capture: true, passive: true, signal: controller.signal };
 
@@ -235,7 +239,7 @@ export function recordTouch(readState: () => { card: number; locked: boolean }) 
           disabled: Boolean((hit instanceof Element && hit.closest("button:disabled")) ||
             (target instanceof Element && target.closest("button:disabled"))) };
         events.push(sample);
-        if (type === "click") capturedClicks.set(event, sample);
+        if (type === "click" || type === "pointerup") activationSamples.set(event, sample);
       }
       if ("changedTouches" in event) {
         for (const touch of Array.from(event.changedTouches)) {
@@ -253,7 +257,7 @@ export function recordTouch(readState: () => { card: number; locked: boolean }) 
 
   return {
     activation(event: MouseEvent | undefined, result: "accepted" | NonNullable<TouchSample["ignored"]>) {
-      const sample = event && capturedClicks.get(event);
+      const sample = event && activationSamples.get(event);
       if (!sample) return;
       if (result === "accepted") sample.accepted = true;
       else sample.ignored = result;

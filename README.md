@@ -8,7 +8,7 @@ Table Club is a times tables flashcard game for phones, tablets and desktops. Ty
 
 1. Pick a tile under **Quick practice** to practise one table, or choose **Start a session** to mix tables from 2 to 12.
 2. Choose 15, 25 or 35 cards. **Mixed** uses table weights based on the DfE check; **Spaced repetition** shows tricky facts more often. Neither style asks a fact twice, even in reverse. A small table selection can make the round shorter.
-3. Use **Backspace** to edit, **Enter** to submit, or **Skip** to see the answer for five seconds. Choose no pause, three seconds or six seconds between questions. A wrong submission normally shows the correct answer for five seconds instead. With **Advance on timeout** enabled, a correct answer at zero counts without pressing Enter, and wrong answers aren't revealed unless you use Skip.
+3. Use **Backspace** to edit or **Enter** to submit. **Skip** shows the answer for five seconds and is only hidden when both the timer and **Advance on timeout** are on. Choose no pause, three seconds or six seconds between questions. A wrong submission normally shows the correct answer for five seconds instead. With **Advance on timeout** enabled, a correct answer at zero counts without pressing Enter, and wrong submissions don't reveal the answer.
 4. Choose **Open agenda** on the desk for daily outcome and score charts, or **Open progress** for a colour-coded grid of the last 30 days of practice. Slower or missed facts appear more often in spaced repetition. Reversed facts such as 4 × 7 and 7 × 4 are tracked separately.
 5. After a round, see how many answers you submitted and got right, plus charts for all cards in that round. You can leave a session early without losing the cards you've finished.
 

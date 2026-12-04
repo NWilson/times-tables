@@ -541,14 +541,15 @@ function stopTimers() {
 }
 
 function drawCard(s: Session) {
+  const seconds = s.options.seconds;
   s.digits = "";
   s.locked = false;
   flashcard.classList.remove("paused");
   answer.textContent = "";
-  skip.disabled = false;
+  skip.hidden = seconds > 0 && s.options.advanceOnTimeout;
+  skip.disabled = skip.hidden;
   for (const key of keypad.querySelectorAll("button")) key.disabled = false;
   enterKey.disabled = true;
-  const seconds = s.options.seconds;
   one("#question-number").textContent = `Card ${s.answers.length + 1} of ${s.cards.length}`;
   question.textContent = `${s.card.table} × ${s.card.factor} =`;
   delete hint.dataset.result;
@@ -616,29 +617,29 @@ function finishCard(s: Session, action: "submit" | "skip" | "expire") {
   scheduled = window.setTimeout(() => advance(s), wait.seconds * 1000);
 }
 
-function press(key: string, click?: MouseEvent) {
+function press(key: string, input?: MouseEvent) {
   const s = session;
   if (!s || s.locked) return;
   if (s.options.advanceOnTimeout && s.options.seconds && performance.now() - s.started >= s.options.seconds * 1000) {
-    s.touch.activation(click, "past deadline");
+    s.touch.activation(input, "past deadline");
     finishCard(s, "expire");
     return;
   }
   if (key === "enter") {
     if (s.digits) {
-      s.touch.activation(click, "accepted");
+      s.touch.activation(input, "accepted");
       finishCard(s, "submit");
     }
     return;
   } else if (key === "back") s.digits = s.digits.slice(0, -1);
   else if (/^\d$/.test(key)) {
     if (s.digits.length === 3) {
-      s.touch.activation(click, "answer already has three digits");
+      s.touch.activation(input, "answer already has three digits");
       return;
     }
     s.digits += key;
   } else return;
-  s.touch.activation(click, "accepted");
+  s.touch.activation(input, "accepted");
   answer.textContent = s.digits;
   enterKey.disabled = !s.digits;
 }
@@ -651,10 +652,53 @@ for (const key of [..."123456789", "back", "0", "enter"]) {
     button.setAttribute("aria-label", "Backspace");
     button.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg>';
   }
-  button.addEventListener("click", event => press(key, event));
+  button.addEventListener("click", event => {
+    if (!("pointerType" in event) || event.pointerType !== "touch") press(key, event);
+  });
   keypad.append(button);
 }
 const enterKey = one<HTMLButtonElement>('[data-key="enter"]', keypad);
+
+let keyTouch: { id: number; key: HTMLButtonElement; round: Session; card: Card } | undefined;
+function keyAt({ clientX, clientY }: PointerEvent) {
+  const key = document.elementFromPoint(clientX, clientY)?.closest("button[data-key]");
+  return key instanceof HTMLButtonElement && keypad.contains(key) ? key : undefined;
+}
+
+document.addEventListener("pointerdown", event => {
+  if (event.pointerType !== "touch") return;
+  keyTouch = undefined;
+  if (!event.isPrimary || !session || session.locked) return;
+  const key = keyAt(event);
+  if (key && !key.disabled) keyTouch = { id: event.pointerId, key, round: session, card: session.card };
+}, true);
+document.addEventListener("pointermove", event => {
+  const touch = keyTouch;
+  if (touch?.id !== event.pointerId) return;
+  // Touch has implicit pointer capture, so the event target can stay on the original key.
+  if (keyAt(event) !== touch.key || event.getCoalescedEvents?.().some(point => keyAt(point) !== touch.key)) {
+    keyTouch = undefined;
+  }
+}, true);
+function cancelKeyTouch(event: PointerEvent) {
+  if (keyTouch?.id === event.pointerId) keyTouch = undefined;
+}
+document.addEventListener("pointercancel", cancelKeyTouch, true);
+document.addEventListener("lostpointercapture", cancelKeyTouch, true);
+document.addEventListener("pointerup", event => {
+  const touch = keyTouch;
+  if (touch?.id !== event.pointerId) return;
+  keyTouch = undefined;
+  if (session !== touch.round || session.card !== touch.card || session.locked ||
+      touch.key.disabled || keyAt(event) !== touch.key) return;
+  const key = touch.key.dataset.key;
+  if (key !== undefined) press(key, event);
+});
+keypad.addEventListener("touchend", event => {
+  // Some browsers emit a legacy mouse click with no pointer type after a touch.
+  if (typeof PointerEvent !== "undefined" && event.cancelable) event.preventDefault();
+}, { passive: false });
+
 document.addEventListener("keydown", event => {
   if (view !== "session" || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
   if (event.key === "Enter" && event.target instanceof Element &&

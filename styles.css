@@ -155,24 +155,24 @@ main:has(.session:not([hidden])) {
 .session-nav { margin-bottom: 12px; }
 .flashcard { display: grid; grid-template-rows: auto 1fr auto; container-type: inline-size; text-align: center; padding-block: 16px 10px; }
 .equation { grid-row: 2; display: flex; align-items: center; justify-content: center; gap: clamp(6px, 3cqi, 16px); font-size: clamp(1.75rem, 13cqi, 4.7rem); white-space: nowrap; }
-.equation h1 { font-size: 1em; font-variant-numeric: tabular-nums; }
-#answer { display: inline-grid; place-items: center; min-width: 3.2em; min-height: 1.55em; padding-inline: 8px; font: bold .8em/1 var(--round); border-radius: 11px; background: #fffcf2; border: 2px solid #ad92c7; }
+.equation h1 { font-size: 1em; font-variant-numeric: tabular-nums; color: #000; }
+#answer { display: inline-grid; place-items: center; min-width: 3.2em; min-height: 1.55em; padding-inline: 8px; font: bold .8em/1 var(--round); color: var(--purple); border-radius: 11px; background: #fffcf2; border: 2px solid #ad92c7; }
 #answer:empty::before { content: ""; width: 18px; border-bottom: 3px solid #a48ac0; }
-.flash-hint { grid-row: 3; min-height: 1.5em; font-size: .85rem; margin-top: 9px; color: var(--muted); }
-.flash-hint[data-result] { font-weight: 700; }
+.flash-hint { grid-row: 3; min-height: 2rem; font-size: 1rem; line-height: 1.25; margin-top: 9px; }
+.flash-hint[data-result] { font-size: 1.25rem; font-weight: 700; }
 .flash-hint[data-result="on-time"] { color: #2e694c; }
 .flash-hint[data-result="enter-correct"] { color: #000; }
 .flash-hint:is([data-result="enter-incorrect"], [data-result="timeout"]) { color: #a1283b; }
 .timer { grid-row: 1; justify-self: end; margin-bottom: 22px; color: var(--muted); font-size: .9rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .timer strong { display: inline-block; min-width: 2ch; text-align: end; }
-.keypad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, minmax(44px, 1fr)); gap: 9px; margin: 15px 0 0; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, minmax(44px, 1fr)); gap: 9px; margin: 15px 0 0; touch-action: none; }
 .keypad button { font: bold 1.6rem/1 var(--round); border: 1.5px solid #c9c1ba; border-radius: 12px; background: var(--white); box-shadow: 0 2px 0 #c9c1ba; }
 .keypad button:hover:enabled { background: #f4ecfc; }
 .keypad button:active:enabled { background: #e6d8f6; transform: translateY(2px); box-shadow: none; }
 .keypad button[data-key="back"] { background: #ece5f1; }
 .keypad button[data-key="enter"] { background: #ddd2ee; color: #473173; font-size: 1.2rem; }
-.flashcard.paused :is(.equation, .timer), .flashcard.paused + .keypad, #skip:disabled { filter: grayscale(1); }
-.flashcard.paused :is(.equation, .timer), #skip:disabled { opacity: .4; }
+.flashcard.paused .timer, .flashcard.paused + .keypad, #skip:disabled { filter: grayscale(1); }
+.flashcard.paused .timer, #skip:disabled { opacity: .4; }
 .flashcard.paused + .keypad { opacity: .65; }
 .icon-button { flex: none; justify-content: center; width: 44px; height: 44px; background: var(--white); border: 1px solid var(--line); border-radius: 50%; }
 .icon-button:hover { background: #f3ebfa; }
@@ -264,7 +264,6 @@ main:has(.session:not([hidden])) {
   .flashcard { padding-block: 8px; }
   .session-nav { margin-bottom: 6px; }
   .keypad { margin-top: 10px; gap: 6px; }
-  .flash-hint { line-height: 1.25; }
 }
 @media (orientation: landscape) and (min-width: 460px) and (max-height: 520px) {
   .session { max-width: 820px; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 10px 14px; }

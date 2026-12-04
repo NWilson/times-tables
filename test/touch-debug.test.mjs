@@ -39,6 +39,21 @@ test("keeps the physical hit separate from the browser's adjusted click target a
     ["started in keypad gap", "browser targeted a nearby key", "answer already has three digits"]);
 });
 
+test("reports accepted touch releases without requiring or double-counting a browser click", () => {
+  const report = analyseTouch([
+    sample("pointerdown", 10), sample("touchstart", 11),
+    sample("pointerup", 50, { accepted: true }), sample("touchend", 51),
+    sample("pointerdown", 100), sample("touchstart", 101),
+    sample("pointerup", 140, { accepted: true }), sample("touchend", 141),
+    sample("click", 145, { pointerType: "touch", id: 21, detail: 1 }),
+    sample("pointerdown", 200), sample("pointerup", 240, { ignored: "answer already has three digits" }),
+  ]);
+  assert.deepEqual(report.classes, {
+    "touch + pointer: key activated": 1, "touch + pointer + click: key activated": 1, "pointer: no click": 1,
+  });
+  assert.deepEqual(report.gestures.map(g => g.flags), [[], [], ["answer already has three digits"]]);
+});
+
 test("distinguishes cancellation, drag-off, touch-only input and clicks without a contact", () => {
   const report = analyseTouch([
     sample("pointerdown", 20), sample("touchstart", 21),
